@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'com.renasboy.xlab'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.renasboy.xlab'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '2.0'
+    }
+    sourceSets { main { assets.srcDirs = ['../../dist'] } }
+}
