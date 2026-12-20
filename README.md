@@ -1,8 +1,22 @@
-# X-Lab Colors · Chemical Chaos
+# X-Lab Colors · Professor Pip’s Adventure
 
-Version 2.2 brings Professor Pip to the bench. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
+Version 2.3 brings back Professor Pip for a five-lab adventure. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
 
-## New in 2.2
+## New in 2.3
+
+The first Play opens a skippable ten-second story. Tap Next to advance each scene, or Skip intro to jump straight to your saved level. Subsequent plays resume immediately. In Labs, tap any of the five bottles to see the rival and select levels or practice. Each completed Adventure level fills a tenth of a bottle. Boss victories recover prism shards, including wins already in your web save. Collect all five for the ending. The opening and unlocked ending are replayable in Labs.
+
+Bosses take six hits over two rounds. Finish one recipe per hit. During the two-second warning, complete a flask by hand to cancel the move and earn 150 extra points. Rainbow Drop hits the boss but cannot block an attack. Pause to read your opponent’s move. Practice uses the same fight with a fresh loadout. Scores, discoveries, unlocks and Adventure progress are unaffected by practice. Settings still persist.
+
+| Level | Rival | Move |
+| --- | --- | --- |
+| 10 | Dash | Speed burst lasts two seconds. |
+| 20 | Petal | Cut vines with any drop to unlock a leaf flask. |
+| 30 | Frostbite | Thaw the extra ice with any drop. |
+| 40 | Volt | Polarity flip reverses the belt. |
+| 50 | Professor X | Gravity well stretches the flight of each drop. Watch for earlier moves, too. |
+
+## The experiment book
 
 The red book beside the trophy opens the Secret Experiment Book. Select a page to see the sequence, then tap Try in Free Lab. Each step needs one flask. A gold line marks a perfect catch and the dots show the ingredients. In guided mode the flask size is set automatically. You can also discover the same sequences during ordinary play. Discovery progress stays in local storage. Existing Prism burst owners get credit in the book.
 
@@ -20,7 +34,7 @@ Liquid motion responds to drop position, speed changes and reversals. The game u
 
 ## Playing
 
-Press Play to continue Adventure. Labs opens the map. Modes opens all six games. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
+Press Play to continue Adventure. Labs opens Pip’s Lab. Modes opens all six games. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
 
 Tap a red, yellow or blue dispenser. A bright line means the drop fits a recipe. A gold ring marks perfect timing. The dots beneath each target are the ingredients for one flask, in any order. When there is only one possible next color, look for it over the flask. Hold the blue fast-forward button to speed the belt up. Pause for a slow belt, auto advance, sound and music settings.
 
@@ -66,7 +80,7 @@ Run `node tests.cjs` with Node 18 or newer. Tests exercise timed input through a
 
 ## Android build
 
-Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.chaos.pip is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
+Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.adventure is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
 
 The supplied APK is a test build. No Android SDK was available in the build environment. The included test_apk.py packs equivalent WebView bytecode, resources and a manifest for this single activity. It uses Python 3 and cryptography, and creates a fresh disposable signing key each time. The signing tool splits package sections into one MiB chunks. For changes to native code and for releases use the Android Studio project and your own persistent signing key. An APK signed with a different key cannot update this test installation in place. Removing an installation loses its local scores.
 

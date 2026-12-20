@@ -2,7 +2,7 @@ const {createCanvas,Path2D,GlobalFonts,loadImage}=require('@napi-rs/canvas'),fs=
 GlobalFonts.registerFromPath('dist/LilitaOne.ttf','Lilita');
 const board=createCanvas(1,1);
 function el(){return {dataset:{},style:{},children:[],append(a){this.children.push(a)},addEventListener(){},setAttribute(){},focus(){},querySelector(){return el()}}}
-const els={board},document={getElementById(id){return els[id]??=el()},createElement:el,querySelectorAll:()=>[],addEventListener(){}};
+const els={board,prism:createCanvas(1,1)},document={getElementById(id){return els[id]??=el()},createElement:el,querySelectorAll:()=>[],addEventListener(){}};
 const env={Path2D,document,window:{addEventListener(){}},devicePixelRatio:1,innerWidth:1280,innerHeight:720,navigator:{userAgent:''},setInterval(){},setTimeout(){},requestAnimationFrame(){}};
 vm.createContext(env);
 function run(code){return vm.runInContext(code,env)}
@@ -46,3 +46,43 @@ for(const [w,h] of [[568,320],[667,375],[1280,720],[390,844],[844,390],[320,568]
 }
 console.log('10 canvas sizes and play/pause/help/win state transitions passed.');
 })();
+run(`
+function tap(a){$('panel').onclick({target:{closest(){return {dataset:{action:a}}}}})}
+function check(value,msg){if(!value)throw Error(msg)}
+home();save.open=7;save.stars={1:3,2:2,3:1};save.intro=false;
+$('play').onclick();check(dialog==='story','Intro');
+forwardStory();check(story.index===1,'Split');
+forwardStory();check(story.index===2,'Final beat');
+forwardStory();check(save.intro&&run.level===7,'Start after intro');
+home();$('play').onclick();check(run.level===7&&!story,'Quick resume');
+home();$('levels').onclick();check(dialog==='map','Map');
+tap('story');check(story.kind==='replay','Replay');
+for(let t=0;t<10500;t+=50)frame(t);
+check(dialog==='map'&&!story,'Timed replay');
+check(stationCount(0)===3&&shards()===0,'Old scores');
+for(let i=0;i<5;i++){
+ tap('station-'+i);check(page===i,'Station');const before=JSON.stringify(save);
+ tap('practice-'+i);check(run.practice&&run.world===i,'Practice');
+ run.step(2);frame(10);check($('duel').className==='danger','Warning');
+ run.step(2);frame(40);pause();dismiss();
+ for(let j=0;j<6;j++){
+   run.reward({perfect:true,lane:0},run.vessels[0]);
+   run.finish(run.targets[run.done.indexOf(false)],.5);
+ }
+ frame(110);frame(600);check(dialog==='result','Practice results');
+ tap('returnLab');check(dialog==='map'&&before===JSON.stringify(save),'Practice changed save');
+}
+for(let i=0;i<5;i++){
+ start((i+1)*10);
+ for(let j=0;j<6;j++)run.finish(run.targets[run.done.indexOf(false)],.5);
+ frame(100);frame(600);check(shards()===i+1&&dialog==='result','Shard');
+ if(i<4){tap('next');check(run.level===(i+1)*10+1,'Continue');home()}
+}
+tap('ending');check(story.kind==='end','Ending');forwardStory();forwardStory();forwardStory();
+check(dialog==='map'&&$('panel').innerHTML.includes('Prism restored'),'Full lab');
+tap('world-3');check(dialog==='levels'&&page===3,'Levels');tap('map');check(page===3,'Map back');
+home();save.intro=false;playAdventure();closePanel();check(!dialog&&run.level===50,'Skip');
+home();playAdventure();run.lose('test',.5);run.lose('test',.5);run.lose('test',.5);frame(100);frame(600);
+check(dialog==='result','Loss');tap('retry');check(run.lives===3,'Retry');home();
+`);
+console.log('Story, replay, skip, lab, saved game, practice isolation, shards and ending passed.');

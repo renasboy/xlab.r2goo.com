@@ -87,3 +87,41 @@ r.step(.01);r.turbo=true;r.step(.07);assert(Math.abs(r.tilt)>.01);
 for(let f=0;f<300;f++)r.step(.01);
 assert(Math.abs(r.tilt)<.001);
 console.log('All 5 secret experiments completed by timed drops. Chain, multiplier and slosh checks passed.');
+const {rivals}=require('./dist/engine');
+for(const [i,boss] of rivals.entries()){
+ const level=(i+1)*10;
+ for(const slow of [true,false]){
+   const b=solve(new Run(level,'practice',slow));
+   assert.equal(b.reason,'win',boss.name);
+   assert.equal(b.completed,6);assert(b.practice&&b.boss);assert.equal(b.errors,0);
+ }
+ const b=new Run(level);
+ const base=b.speed;
+ b.step(1.7);assert(b.warning);assert.equal(b.nextMove,i);
+ b.step(2);assert.equal(b.strikes,1);
+ if(i===0){assert(b.speed>base);b.step(2.1);assert.equal(b.speed,base)}
+ if(i===1){
+   const vine=b.vessels.find(v=>v.vine);assert(vine);
+   b.land({lane:0,v:vine});assert(vine.leaf&&!vine.vine&&!vine.drops.length)
+ }
+ if(i===2)assert.equal(b.vessels.filter(v=>v.ice).length,3);
+ if(i===3)assert(b.reversed);
+ if(i===4){
+   assert.equal(b.delay,.54);
+   for(const move of [0,2,3]){assert.equal(b.nextMove,move);b.step(5.5)}
+   assert(b.reversed);assert.equal(b.strikes,4)
+ }
+ const c=new Run(level);c.step(1.8);
+ c.finish(c.targets[0],.5);
+ assert.equal(c.score,350);assert.equal(c.blocked,1);
+ assert(!c.warning);c.step(2);assert.equal(c.strikes,0);
+ c.step(2);assert(c.warning);c.use('rainbow');assert.equal(c.blocked,1);
+ c.step(2);assert.equal(c.strikes,1);
+}
+for(const level of [20,30]){
+ const b=new Run(level);
+ for(const v of b.vessels){v.ice=false;if(v.id%2)v.pending=[1];else v.drops=[2]}
+ b.step(3.7);
+ assert(b.vessels.every(v=>!v.ice&&!v.vine));
+}
+console.log('Boss telegraphs, counter timing, attack effects, committed drops and practice wins passed.');

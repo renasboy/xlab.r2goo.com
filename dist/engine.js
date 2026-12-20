@@ -72,6 +72,13 @@ const lanes=[.18,.5,.82];
 const labs=['Little Lab','Botanical Lab','Cryo Lab','Tesla Lab','Space Lab'];
 const mouseNames=['Rookie','Speedy','Thief','Scientist','Robo','Professor X'];
 const modes={adventure:'Adventure',arcade:'Arcade',rush:'Rush',zen:'Zen',daily:'Daily challenge',free:'Free Lab'};
+const rivals=[
+ {name:'Dash',color:'#ff9c36',call:'Catch me if you can!',reply:'You beat my lap time!',move:'Speed burst',tip:'The belt speeds up for two seconds.'},
+ {name:'Petal',color:'#92ef49',call:'Feed my garden!',reply:'You’ve got a green thumb.',move:'Vine snare',tip:'Vines cover flasks. Hit the green knots with any drop to cut them.'},
+ {name:'Frostbite',color:'#54e4ff',call:'Chill out, Pip!',reply:'My paws are finally warm!',move:'Deep freeze',tip:'Ice spreads to more flasks. Any extra drop cracks it.'},
+ {name:'Volt',color:'#ffe548',call:'Polarity unstable!',reply:'ERROR 404. Shard missing.',move:'Polarity flip',tip:'The belt reverses. A drop in flight still reaches its flask.'},
+ {name:'Professor X',color:'#f596ff',call:'Gravity is optional!',reply:'Fine, Pip. You keep the prism.',move:'Gravity well',tip:'Watch for long falls, speed bursts, ice and reversals.'}
+];
 const powers={
  freeze:['Time freeze','Slow the belt for 5 seconds.'],
  rainbow:['Rainbow drop','Complete the next recipe instantly.'],
@@ -116,7 +123,9 @@ class Run{
    this.world=Math.floor((this.level-1)/10);
    this.training=['zen','free'].includes(mode);
    this.infinite=['arcade','rush','zen'].includes(mode);
-   this.boss=mode==='adventure'&&this.level%10===0;
+   this.practice=mode==='practice';
+   this.boss=(mode==='adventure'||this.practice)&&this.level%10===0;
+   this.skillIndex=0;this.blocked=0;this.strikes=0;
    this.history=[];this.challenge=-1;this.chain=0;this.maxChain=0;this.lastMix=-10;this.lastX=0;
    this.tilt=0;this.tiltRate=0;this.lastSpeed=null;this.reactionUntil=0;
    this.wave=1;this.completed=0;this.lives=3;this.score=0;this.combo=0;this.peak=0;this.perfect=0;
@@ -157,23 +166,51 @@ class Run{
      if(this.boss)this.mice.push({p:1.1,type:l===50?5:0});
    }
    this.flipAt=this.time+7;
+   if(this.boss){
+     this.attackAt=this.time+(this.wave===1?3.6:2.9);
+     this.warning=false;this.surgeUntil=this.orbitUntil=this.time;
+     this.skillIndex=0;
+   }
    this.signal('order');
  }
  reset(v){
    v.drops=[];v.prevFill=0;v.impulse=0;v.old=-1;v.color=-1;v.busy=0;v.changed=-5;v.pending=[];
-   v.ice=this.world===2&&v.id%3===0&&!this.training;
+   v.vine=false;v.ice=this.world===2&&v.id%3===0&&!this.training;
    v.leaf=this.world===1&&v.id%3===1;
  }
  signal(type,data={}){this.events.push({type,...data})}
  get rushLeft(){return Math.max(0,60-this.time)}
  get hot(){return this.fever>this.time}
  active(key){return this.effects[key]>this.time}
+ get nextMove(){
+   // Professor X opens the second round with a reversal, then remixes earlier moves.
+   return this.world===4?[4,0,2,3][(this.skillIndex+(this.wave-1)*3)%4]:this.world;
+ }
+ resolveAttack(counter){
+   const move=this.nextMove;
+   this.warning=false;this.attackAt=this.time+(this.wave===1?5.4:4.3);
+   this.skillIndex++;
+   if(counter){
+     this.blocked++;this.score+=150;this.signal('counter',{move});return;
+   }
+   this.strikes++;
+   if(move===0)this.surgeUntil=this.time+2;
+   if(move===4)this.orbitUntil=this.time+2.6;
+   if(move===3)this.flip();
+   if(move===1||move===2){
+     // No interference with catches already committed or partially filled recipes.
+     const empty=this.vessels.filter(v=>!v.busy&&!v.ice&&!v.vine&&!v.drops.length&&!v.pending.length)
+       .sort((a,b)=>Math.abs(this.x(a)-.5)-Math.abs(this.x(b)-.5));
+     for(const v of empty.slice(0,this.wave))v[move===1?'vine':'ice']=true;
+   }
+   this.signal('strike',{move});
+ }
  get speed(){
    const pace=this.mode==='zen'?.113:this.mode==='free'?.145:this.infinite?Math.min(.3,.177+this.wave*.011):.176+this.level*.00185;
    const boost=this.turbo||this.active('turbo')?2.15:1;
-   return (this.reversed?-1:1)*Math.min(.49,pace*boost*(this.hot?1.31:1+Math.min(8,this.combo)*.013))*(this.slow?.68:1)*(this.active('freeze')?.43:1);
+   return (this.reversed?-1:1)*Math.min(.49,pace*boost*(this.time<this.surgeUntil?1.62:1)*(this.hot?1.31:1+Math.min(8,this.combo)*.013))*(this.slow?.68:1)*(this.active('freeze')?.43:1);
  }
- get delay(){return this.world===4?.31+.115*Math.sin(this.time*1.1):.24}
+ get delay(){return this.time<this.orbitUntil?.54:this.world===4?.31+.115*Math.sin(this.time*1.1):.24}
  x(v,dt=0){
    const t=this.time+dt;
    const wobble=v.type===1?.044*Math.sin(t*7+Math.sin(3*t)):0;
@@ -190,7 +227,7 @@ class Run{
    if(!nearest||dist(nearest)>(magnet?.142:this.hot?.095:.066))return {};
    const drops=[...nearest.drops,...nearest.pending,i+1];
    const quest=this.challenge>=0?experiments[this.challenge].sequence:null;
-   const useful=quest?fits(drops,quest[progress(this.challenge,this.history)],this.capacity):this.mode==='free'||nearest.ice||this.targets.some((c,j)=>!this.done[j]&&fits(drops,c,this.capacity));
+   const useful=quest?fits(drops,quest[progress(this.challenge,this.history)],this.capacity):this.mode==='free'||nearest.ice||nearest.vine||this.targets.some((c,j)=>!this.done[j]&&fits(drops,c,this.capacity));
    return {v:nearest,perfect:dist(nearest)<.046,useful};
  }
  fire(i){
@@ -244,6 +281,7 @@ class Run{
      if(idx<0){this.lose('Wrong mix',x);return}
      this.done[idx]=true;
    }
+   if(this.boss&&manual&&this.warning)this.resolveAttack(true);
    this.completed++;this.score+=this.hot?400:200;
    this.signal('complete',{x,c});
    if(manual){
@@ -275,6 +313,7 @@ class Run{
    if(mouse&&!this.active('cheese'))return this.hitMouse(mouse);
    if(!v){this.combo=this.perfect=0;this.misses++;this.signal('miss',{x:lanes[lane]});return}
    v.pending.shift();
+   if(v.vine){v.vine=false;v.leaf=true;this.signal('notice',{x:this.x(v),msg:'Vines cut! ×2'});return}
    if(v.ice){v.ice=false;this.signal('notice',{x:this.x(v),msg:'Thawed!'});return}
    v.changed=this.time;v.old=v.color;v.prevFill=v.drops.length;
    v.impulse=Math.max(-1,Math.min(1,(lanes[lane]-this.x(v))/.064));v.drops.push(lane+1);
@@ -316,7 +355,10 @@ class Run{
    }
    this.offset=mod(this.offset+elapsed*speed,1.2);this.time+=elapsed;
    if(this.time-this.lastMix>chainWindow)this.chain=0;
-   if((this.world===3||(this.level===50&&this.boss))&&this.time>=this.flipAt)this.flip();
+   if(!this.boss&&this.world===3&&this.time>=this.flipAt)this.flip();
+   if(this.boss&&!this.warning&&this.attackAt-this.time<=2){
+     this.warning=true;this.signal('warning',{move:this.nextMove});
+   }
    for(const v of this.vessels){
      if(v.busy&&v.busy<=this.time)this.reset(v);
      // Rinse spoiled partial mixes offscreen so the belt never fills with dead ends.
@@ -324,7 +366,8 @@ class Run{
         (this.x(v)<-.07||this.x(v)>1.07)&&!this.targets.some((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity)))this.reset(v);
    }
    while(!this.reason&&this.shots.length&&this.shots[0].at<=this.time)this.land(this.shots.shift());
+   if(this.boss&&!this.reason&&this.time>=this.attackAt)this.resolveAttack(false);
    if(this.mode==='rush'&&this.time>=60)this.reason='time';
  }
 }
-if(typeof module!=='undefined')module.exports={Run,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};
+if(typeof module!=='undefined')module.exports={Run,rivals,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};

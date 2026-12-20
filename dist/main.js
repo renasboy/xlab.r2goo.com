@@ -54,6 +54,7 @@ function music(){
    const j=beat++%32,base=musicRoots[run.world]*[1,.84,.667,.75][j>>3];
    const lead=riffs[run.world][j%8];
    if(!(j%4)||run.hot&&j%2===0)note(base,.48,.05,0,.995,'triangle',true);
+   if(run.boss&&j%2===0)note(base*(j%4===0?.75:1.5),.16,.045,0,.5,'triangle',true);
    if(lead)note(base*lead,.3,.026,0,1,run.world===3?'triangle':'sine',true);
    if(run.hot)note(j%2?1240:110,.1,.036,0,.45,'triangle',true);
  }
@@ -91,6 +92,7 @@ function dismiss(){
  if(lastFocus)lastFocus.focus({preventScroll:true});last=0;
 }
 function closePanel(){
+ if(dialog==='story')return exitStory();
  if(dialog==='result')return home();
  if(dialog==='entry'&&!run)return notebook();
  if(dialog==='guide'&&run)return pause();
@@ -153,10 +155,32 @@ function react(face,seconds){
  run.face=face;run.faceUntil=run.time+seconds;
 }
 function feedbackHUD(){
+ if(run.boss){
+   const rival=rivals[run.world],p=$('pip');
+   if(p.dataset.face!=='boss'+run.world){
+     p.dataset.face='boss'+run.world;p.className='crew';p.style.backgroundPosition=portraitPos(run.world);p.setAttribute('aria-label',rival.name);
+   }
+   const count=6-run.completed;
+   if($('health').dataset.left!==String(count)){
+     $('health').dataset.left=count;
+     $('health').innerHTML=Array.from({length:6},(_,i)=>'<i class="'+(i<count?'alive':'')+'"></i>').join('');
+     $('health').setAttribute('aria-label',count+' mixes left');
+   }
+   const name=rival.name+' · '+run.wave+'/2';
+   const msg=run.warning?rivals[run.nextMove].move+' '+Math.ceil(run.attackAt-run.time)+'s · Mix to block':
+      run.time<run.surgeUntil?'Speed burst!':run.time<run.orbitUntil?'Long falls!':
+      run.vessels.some(v=>v.vine)?'Cut vines with a drop':run.vessels.some(v=>v.ice)?'Thaw with a drop':
+      run.active('cheese')?'Cheese '+Math.ceil(run.effects.cheese-run.time)+'s':run.active('freeze')?'Slow '+Math.ceil(run.effects.freeze-run.time)+'s':'Mix to hit';
+   if($('rivalName').textContent!==name)$('rivalName').textContent=name;
+   if($('attack').textContent!==msg)$('attack').textContent=msg;
+   $('duel').className=run.warning?'danger':'';
+ }else{
  const face=run.reaction===4&&run.reactionUntil>run.time?8:run.time<run.faceUntil?run.face:run.hot?3:0;
  if($('pip').dataset.face!==String(face)){
+   $('pip').className='sticker';$('pip').setAttribute('aria-label','Professor Pip');
    $('pip').dataset.face=face;
    $('pip').style.backgroundPosition=position(face);
+ }
  }
  $('chainMeter').hidden=run.chain===0;
  if(run.chain){
@@ -164,7 +188,7 @@ function feedbackHUD(){
    if($('chainText').textContent!==msg)$('chainText').textContent=msg;
    $('chainBar').style.transform='scaleX('+Math.max(0,1-(run.time-run.lastMix)/chainWindow)+')';
  }
- $('newFind').hidden=!(run.reactionUntil>run.time);
+ $('newFind').hidden=run.boss||!(run.reactionUntil>run.time);
  if(!$('newFind').hidden){
    $('mutation').style.backgroundPosition=position(run.reaction+4);
    $('findName').textContent=experiments[run.reaction].name;
@@ -183,12 +207,125 @@ function plop(freq,strong){
 bookCount();
 $('secrets').onclick=notebook;
 
-function worldMap(){
- const tiles=labs.map((name,i)=>{
-   const count=Object.keys(save.stars).filter(n=>n>10*i&&n<=10*(i+1)).length;
-   return '<button class="scene" data-world="'+i+'" data-action="world-'+i+'"><span>'+name+'</span><small>'+(save.open>10*i?count+' / 10':'Opens at '+(i*10+1))+'</small></button>';
- }).join('');
- modal('map','Lab map','<div class="journey">'+tiles+'</div>');
+const portraitPos=i=>(i%3*50)+'% '+(i>2?100:0)+'%';
+const portrait=i=>'<span aria-hidden="true" class="crew" style="background-position:'+portraitPos(i)+'"></span>';
+const shards=()=>rivals.filter((_,i)=>save.stars[10*(i+1)]).length;
+const stationCount=i=>Object.keys(save.stars).filter(n=>n>10*i&&n<=10*(i+1)).length;
+function station(i,selected){
+ const count=stationCount(i),won=save.stars[10*i+10],ink=rivals[i].color;
+ const path=['M30 14V35A34 34 0 1 0 54 35V14Z','M31 14V39L8 85Q3 99 17 99H67Q81 99 76 85L53 39V14Z','M27 14V32L10 46V88L21 99H63L74 88V46L57 32V14Z','M29 14V35Q8 35 8 52V88Q8 99 23 99H61Q76 99 76 88V52Q76 35 55 35V14Z','M31 14V30L5 65L27 98H57L79 65L53 30V14Z'][i];
+ const y=98-6.7*count;
+ return `<button class="station" style="--liquid:${ink}" data-action="station-${i}" aria-pressed="${selected}" aria-label="${labs[i]}, ${count} of 10 levels complete">
+ <svg viewBox="0 0 84 108" aria-hidden="true">
+ <defs><clipPath id="glass${i}"><path d="${path}"/></clipPath></defs>
+ <ellipse cx="42" cy="99" rx="33" ry="6" fill="#1e053c99"/>
+ <path d="${path}" stroke="#160531" stroke-width="8" fill="#365eb6a6"/>
+ <g clip-path="url(#glass${i})">
+ ${count?`<rect x="1" y="${y}" width="82" height="85" fill="${ink}"/>
+ <ellipse cx="42" cy="${y}" rx="39" ry="4" fill="white" opacity=".55"/>
+ <circle class="fizz" cx="30" cy="90" r="4" fill="white"/>
+ <circle class="fizz" cx="52" cy="85" r="2" fill="white" style="animation-delay:-.7s"/>`:''}
+ <path d="M66 40L64 80Q57 93 23 93" stroke-width="11" fill="none" stroke="#390c634d"/>
+ <path d="M22 51L19 64M19 74V75" stroke="#fffd" stroke-linecap="round" stroke-width="5"/>
+ </g>
+ <path d="${path}" fill="none" stroke="#bceaff" stroke-width="3"/>
+ <rect x="22" y="7" width="40" height="11" rx="5" stroke="#180834" stroke-width="3" fill="#a2c6ee"/>
+ <path d="M27 11H56" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+ ${won?`<path d="M42 37L57 59L42 82L27 59Z" fill="${ink}" stroke="#fff" stroke-width="3"/><path d="M42 37V59H27ZM57 59H42V82Z" fill="white" opacity=".75"/>`:''}
+ </svg><span>${won?'★ ':''}${count}/10</span></button>`;
+}
+function worldMap(i=Math.floor((save.open-1)/10)){
+ page=i;
+ const n=shards(),r=rivals[i],l=(i+1)*10;
+ const ready=save.open>i*10;
+ const status=n===5?'Prism restored!':n+' / 5 shards';
+ const stage='<div class="bench"><div class="sky">'+(n===5?portrait(5):sticker(0))+'<div class="prismCount">'+status+'<small>Pick a flask</small></div></div><div class="stations">'+labs.map((_,j)=>station(j,j===i)).join('')+'</div></div>';
+ const preview='<div class="rivalCard">'+portrait(i)+'<div><small>'+labs[i]+' · '+(ready?'Levels '+(l-9)+'–'+l:'Unlock at level '+(l-9))+'</small><h2>'+r.name+' <em>· '+r.move+'</em></h2><span>'+r.tip+'</span></div></div>';
+ modal('map','Pip’s Lab',stage+preview+'<div class="launch">'+btn('world-'+i,'Levels '+(l-9)+'–'+l,ready?'gold':'')+btn('practice-'+i,'Practice boss',ready?'':'gold')+'</div><div class="labFoot">'+btn('story','Replay intro')+(n===5?btn('ending','See ending'):'<small>Beat each boss to win a shard.</small>')+'</div>');
+
+}
+let story=null;
+function playAdventure(){
+ if(save.intro)return start(save.open);
+ showStory('first');
+}
+function showStory(kind){
+ const end=kind==='end';
+ const captions=end?[
+   'Five shards, five labs. One last experiment…',
+   'Click! The rainbow prism is whole again.',
+   '“I’ll get the cheese!” says Pip. “Even for Professor X.”'
+ ]:[
+   'Professor Pip made a prism that could mix every color.',
+   'Professor X cracked it into five pieces!',
+   'Each rival took a shard. Help Pip win them back!'
+ ];
+ modal('story',end?'The last experiment':'Professor Pip’s Adventure',
+  '<div class="film"><canvas id="prism" aria-hidden="true"></canvas><div class="cast">'+rivals.map((_,i)=>portrait(i)).join('')+'</div></div><div class="dialogue">'+sticker(end?3:0)+'<span aria-live="polite" id="caption">'+captions[0]+'</span></div><div class="storyActions">'+btn('skip',kind==='first'?'Skip intro':'Back to lab')+btn('forward','Next','gold')+'</div>',false);
+ story={kind,captions,clock:0,stamp:null,index:-1};
+ storyFrame(0);
+}
+function exitStory(){
+ const first=story.kind==='first';story=null;
+ if(first){save.intro=true;persist();start(save.open)}else worldMap(page);
+}
+function forwardStory(){
+ if(story.index===2)return exitStory();
+ story.clock=(story.index+1)*3.3;story.stamp=null;storyFrame(0);
+}
+function storyFrame(now){
+ const s=story,end=s.kind==='end';
+ if(!document.hidden&&s.stamp)s.clock+=Math.min(.15,(now-s.stamp)/1000);
+ s.stamp=now;
+ if(s.clock>=9.9)return exitStory();
+ const index=Math.min(2,Math.floor(s.clock/3.3));
+ if(index!==s.index){
+   s.index=index;$('caption').textContent=s.captions[index];
+   $('panel').querySelector('[data-action="forward"]').textContent=index===2?(s.kind==='first'?'Play':'Finish'):'Next';
+   $('panel').querySelector('.cast').style.opacity=(end?index===0:index===2)?1:0;
+   const face=$('panel').querySelector('.dialogue span');
+   face.className=index===1&&!end?'crew':'sticker';
+   face.style.backgroundPosition=index===1&&!end?portraitPos(4):position(end?3:index===2?1:0);
+   const chord=(end?[392,494,659]:[523,220,440])[index];
+   [1,1.25,1.5,2].forEach((ratio,i)=>note(chord*ratio,.55,.055,.09*i,index===1&&!end?.52:1,'triangle'));
+ }
+ // Triangular facets separate along ballistic arcs, then settle above the five rivals.
+ const canvas=$('prism'),c=canvas.getContext('2d');
+ const w=canvas.clientWidth||600,h=canvas.clientHeight||280,d=Math.min(devicePixelRatio||1,2);
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+   canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ }
+ c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+ const clock=reduced?index*3.3+2.7:s.clock;
+ const split=end?Math.max(0,1-clock/3.2):Math.min(1,Math.max(0,(clock-3.3)/2.65));
+ const u=split*split*(3-2*split),r=Math.min(w*.26,h*.39);
+ const cy=h*.46+(reduced?0:4*Math.sin(clock*2.7));
+ const glow=c.createRadialGradient(w/2,cy,0,w/2,cy,r*1.6);
+ glow.addColorStop(0,'#fffde3');glow.addColorStop(.4,'#67faff80');glow.addColorStop(1,'#845ffe00');
+ c.globalAlpha=1-u;c.fillStyle=glow;c.fillRect(0,0,w,h);c.globalAlpha=1;
+ const tri=(a,b,g,fill)=>{
+   c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...g);c.closePath();
+   c.fillStyle=fill;c.fill();c.strokeStyle='#ffffffdf';c.lineWidth=.016;c.stroke();
+ };
+ for(let i=0;i<5;i++){
+   const k=i-2,dx=w/2+k*w*.19*u;
+   const dy=cy+(h*.29-cy)*u-(.35+.06*Math.abs(k))*h*split*(1-split);
+   const scale=r*(1-u)+Math.min(w*.055,h*.125)*u;
+   c.save();c.translate(dx,dy);c.scale(scale,scale);c.rotate(k*2*Math.PI*split);
+   const center=.4*k*(1-u),wide=.2+.6*u;
+   const a=[center-wide,-.16],b=[center+wide,-.16],p=[0,.94],q=[center*.69,-.74];
+   c.lineWidth=.014;c.shadowColor=rivals[i].color;c.shadowBlur=10;
+   tri(a,b,p,rivals[i].color);tri(a,b,q,rivals[i].color);
+   c.shadowBlur=0;tri(a,[center,-.16],p,'#35188150');tri(a,[center,-.16],q,'#ffffff8a');
+   if(i<4&&u<.07)tri(b,q,[center*.69+.276,-.74],'#edfeffbf');
+   c.restore();
+ }
+ if(!reduced)for(let j=0;j<26;j++){
+   const a=j*2.41,phase=(clock*.5+j*.29)%1;
+   c.fillStyle='#fffbcc';c.globalAlpha=Math.sin(phase*Math.PI)*.88;
+   c.beginPath();c.arc(w*(.5+.47*Math.cos(a)),h*(1-phase),1+j%3,0,2*Math.PI);c.fill();
+ }
+ c.globalAlpha=1;
 }
 function choose(n){
  page=Math.max(0,Math.min(4,n));
@@ -196,7 +333,7 @@ function choose(n){
  for(let l=page*10+1;l<=page*10+10;l++){
    s+=l<=save.open?btn('l'+l,l+(save.stars[l]?'<small>'+'★'.repeat(save.stars[l])+'</small>':l%10===0?'<small>Boss</small>':''),l===save.open&&!save.stars[l]?'gold':''):'<button disabled aria-label="Level '+l+' locked">'+l+'<small>'+(l%10===0?'Boss':'Locked')+'</small></button>';
  }
- modal('levels','Adventure','<small>Best total · '+total().toLocaleString()+' points</small><div class="scene" data-world="'+page+'"><h2>'+labs[page]+'</h2><small>'+descriptions[page]+'</small></div><div class="grid">'+s+'</div><div class="pager"><button data-action="prev" '+(!page?'disabled':'')+'>Back</button>'+btn('map','Map')+'<button data-action="more" '+(page===4?'disabled':'')+'>Next</button></div>');
+ modal('levels','Adventure','<small>Best total · '+total().toLocaleString()+' points</small><div class="scene" data-world="'+page+'"><h2>'+labs[page]+'</h2><small>'+descriptions[page]+'</small></div><div class="grid">'+s+'</div><div class="pager"><button data-action="prev" '+(!page?'disabled':'')+'>Back</button>'+btn('map','Pip’s Lab')+'<button data-action="more" '+(page===4?'disabled':'')+'>Next</button></div>');
 }
 function guide(){
  modal('guide','How to play','<p>Tap the colored dispensers as the flasks roll by. A bright mint line means a useful catch. A gold ring marks perfect timing.</p><div class="example">'+dot(2)+' + '+dot(3)+' = '+dot(4)+'</div><p>Match the dots in any order in one flask. A miss breaks your streak. Wrong mixes and most mice cost a heart. Blue goggles on a green mouse mean help!</p><p>Finish flasks within 2.4 seconds to chain them. Perfect catches build up to double points. Five trigger eight seconds of Fever. Every four useful drops earn a power. Hold the fast-forward button to speed up.</p><small>Use 1, 2, 3 or arrow keys · Space for speed · E for powers · P to pause</small>'+btn(run?'pause':'play',run?'Got it':'Play','gold'));
@@ -225,10 +362,10 @@ function powerMenu(){
 function pause(){
  if(!run||run.reason)return;
  const setting=(k,t)=>'<div class="row">'+t+'<button data-action="'+k+'" aria-pressed="'+save[k]+'">'+(save[k]?'On':'Off')+'</button></div>';
- modal('pause','Paused','<small>'+modes[run.mode]+' · '+run.completed+' mixes · '+run.score+' pts</small>'+setting('music','Music')+setting('fx','Sound effects')+(navigator.vibrate?setting('haptics','Haptics'):'')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+(run.mode==='free'?btn('notebook','Book'):'')+btn('home','Home')+'</div>');
+ modal('pause','Paused','<small>'+(run.practice?'Boss practice':modes[run.mode])+' · '+run.completed+' mixes · '+run.score+' pts</small>'+(run.boss?'<p>'+rivals[run.world].tip+' Finish a flask during a warning to block the attack and score 150 extra points.</p>':'')+setting('music','Music')+setting('fx','Sound effects')+(navigator.vibrate?setting('haptics','Haptics'):'')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+(run.mode==='free'?btn('notebook','Book'):'')+btn('home','Home')+'</div>');
 }
 function saveScore(){
- if(!run||run.mode==='adventure')return;
+ if(!run||run.mode==='adventure'||run.practice)return;
  const k=run.mode==='daily'?run.day:run.mode;
  save.best[k]=Math.max(save.best[k]||0,run.score);persist();
 }
@@ -260,7 +397,18 @@ function result(){
  if(win||run.reason==='time')[523,659,784,1047].forEach((f,i)=>note(f,.45,.11,.105*i));
  else{note(320,.44,.09,0,.4);note(220,.45,.09,.16,.5)}
  if(campaign&&win&&save.auto&&!run.boss)return continueAdventure(stars);
- const title=win?(campaign?(l===50?'Lab mastered!':run.boss?'Boss defeated!':'Level complete!'):'Daily complete!'):run.reason==='time'?'Time’s up!':'Out of hearts';
+ if(run.boss){
+   const boss=rivals[run.world];
+   const ending=win&&campaign&&l===50&&shards()===5;
+   const title=win?(run.practice?'Practice cleared!':ending?'Prism restored!':'Shard recovered!'):'Out of hearts';
+   const detail=win?'“'+boss.reply+'”':boss.tip;
+   const desc=run.practice?'Practice · No progress saved':shards()+' / 5 shards · '+(win?'★'.repeat(stars):'Mix during a warning to block');
+   const go=!win?'retry':run.practice?'returnLab':ending?'ending':l===50?'returnLab':'next';
+   const shard='<svg class="shard" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 5L92 48L50 115L8 48Z" fill="'+boss.color+'" stroke="#fff9c1" stroke-width="4"/><path d="M50 5V48H8ZM92 48L50 115V48Z" fill="#ffffff85"/><path d="M8 48H50V115Z" fill="#4a0b7a59"/><path d="M16 19L19 28L30 31L19 33L16 43L13 33L3 31L13 28Z" fill="white"/></svg>';
+   modal('result',title,'<div class="prize">'+(run.practice||!win?portrait(run.world):ending?portrait(5):shard)+'</div><small>'+desc+'</small><p>'+boss.name+' · '+detail+'</p><small>'+run.score+' points · '+run.blocked+' blocked · '+run.completed+'/6 hits</small>'+btn(go,!win?'Retry':go==='next'?'Next lab':ending?'See ending':'Choose a rival','gold')+'<div class="actions">'+(go!=='returnLab'?btn('returnLab','Pip’s Lab'):btn('retry','Replay'))+btn('home','Home')+'</div>',false);
+   return;
+ }
+ const title=win?(campaign?'Level complete!':'Daily complete!'):run.reason==='time'?'Time’s up!':'Out of hearts';
  const best=campaign?total():save.best[run.mode==='daily'?run.day:run.mode];
  const details='<div class="diagnosis">'+sticker(win?3:run.reason==='time'?1:2)+'<p>'+run.score+' points · '+run.completed+' mixes<br>Best combo ×'+run.peak+' · Chain ×'+run.maxChain+'</p></div><small>'+(campaign?'Adventure best total':'Best score')+' · '+best.toLocaleString()+'</small>';
  const next=campaign&&win;
@@ -272,6 +420,16 @@ $('panel').onclick=e=>{
  if(a==='notebook'){if(run)home();return notebook()}
  if(a.startsWith('entry-'))return entry(+a.slice(6));
  if(a.startsWith('try-'))return tryExperiment(+a.slice(4));
+ if(a.startsWith('station-')){
+   const i=+a.slice(8);worldMap(i);plop(290+66*i,true);
+   $('panel').querySelector('[data-action="station-'+i+'"]').focus({preventScroll:true});return;
+ }
+ if(a.startsWith('practice-'))return start((+a.slice(9)+1)*10,'practice');
+ if(a==='story')return showStory('replay');
+ if(a==='ending'){if(run){page=run.world;home()}return showStory('end')}
+ if(a==='returnLab'){const i=run.world;home();return worldMap(i)}
+ if(a==='skip')return exitStory();
+ if(a==='forward')return forwardStory();
  if(a.startsWith('world-'))return choose(+a.slice(6));
  if(a.startsWith('mode-'))return a==='mode-adventure'?choose(Math.floor((save.open-1)/10)):start(1,a.slice(5));
  if(a.startsWith('book-'))return collection(a.slice(5));
@@ -281,12 +439,12 @@ $('panel').onclick=e=>{
    save[a]=!save[a];persist();run.slow=save.slow;
    pause();$('panel').querySelector('[data-action='+a+']').focus();return;
  }
- const act={map:worldMap,close:closePanel,play:()=>start(save.open),prev:()=>choose(page-1),more:()=>choose(page+1),resume:dismiss,home,retry:()=>start(run.level,run.mode),next:()=>start(run.level+1),levels:()=>{home();choose(4)},guide,pause};
+ const act={map:()=>worldMap(page),close:closePanel,play:playAdventure,prev:()=>choose(page-1),more:()=>choose(page+1),resume:dismiss,home,retry:()=>start(run.level,run.mode),next:()=>start(run.level+1),levels:()=>{home();choose(4)},guide,pause};
  act[a]?.();
 };
 $('overlay').onclick=e=>{if(e.target===$('overlay')&&dialog!=='result')closePanel()};
-$('help').onclick=guide;$('levels').onclick=worldMap;$('pause').onclick=pause;
-$('play').onclick=()=>start(save.open);$('modes').onclick=showModes;$('collection').onclick=()=>collection();
+$('help').onclick=guide;$('levels').onclick=()=>worldMap();$('pause').onclick=pause;
+$('play').onclick=playAdventure;$('modes').onclick=showModes;$('collection').onclick=()=>collection();
 $('power').onclick=powerMenu;
 function home(){
  saveScore();run=null;dismiss();$('game').hidden=true;$('pause').hidden=true;$('help').hidden=false;
@@ -318,7 +476,7 @@ for(let i=0;i<3;i++){
 }
 window.addEventListener('resize',resize);resize();
 function rushText(){
- return run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
+ return run.practice?'Practice':run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
 }
 function hud(){
  feedbackHUD();
@@ -346,18 +504,18 @@ function hud(){
  text('feverText',fever?'FEVER ×2 · '+Math.ceil(run.fever-run.time)+'s':(run.combo>1?'×'+run.combo+' · ':'')+'Fever '+run.perfect+'/5');
  $('charge').style.width=(fever?(run.fever-run.time)*12.5:run.perfect*20)+'%';
  text('powerNum','Power '+run.charge);
+ if(run.boss)return;
  const power=Object.keys(run.effects).filter(k=>run.active(k)).slice(-2).map(k=>powers[k][0]+' '+Math.ceil(run.effects[k]-run.time)+'s').join(' · ');
  const level=run.level;
  let hint='Match the dots in one flask';
  if(quest)hint='Experiment '+(run.challenge+1)+' · Mix '+names[quest.sequence[part]].toLowerCase()+' in one flask';
  else if(run.mode==='free')hint='Tap the count to change flask size';
- else if(run.boss)hint=(level===50?'Professor X':'Boss experiment')+' · Round '+run.wave+'/2';
  else if(run.world>0)hint=descriptions[run.world];
  else if(run.mode==='adventure'&&level<=2)hint=level===1?'Tap red on a bright line · Make 3 red flasks':'Make two yellows and one blue';
  else if(level===5)hint='Watch out for the mouse!';
  else if(level===9)hint='Speedy darts between flasks';
  else if(run.capacity===1)hint='Tap when the line lights up';
- if((run.world===3||run.level===50)&&run.flipAt-run.time<=2)hint='Reversing in '+Math.ceil(run.flipAt-run.time)+'s';
+ if(run.world===3&&run.flipAt-run.time<=2)hint='Reversing in '+Math.ceil(run.flipAt-run.time)+'s';
  text('hint',power||hint);
 }
 $('targets').onclick=e=>{
@@ -367,10 +525,11 @@ $('targets').onclick=e=>{
 };
 function start(l,mode='adventure'){
  unlock();saveScore();dismiss();run=new Run(l,mode,save.slow);beat=0;finishAt=0;arcs=[];ripples=[];particles=[];flashes=[];layoutKey='';
- save.played[mode]=true;persist();
+ if(!run.practice){save.played[mode]=true;persist()}
+ $('duel').hidden=!run.boss;$('hint').hidden=run.boss;
  $('game').hidden=false;$('pause').hidden=false;$('help').hidden=true;$('home').hidden=true;
  document.activeElement?.blur();last=0;$('banner').textContent='';noticeUntil=0;resize();flush();
- if(run.boss)banner((l===50?'Professor X':'Boss experiment')+' · 1/2');
+ if(run.boss)banner(rivals[run.world].call);
 }
 function fire(i){
  if(run&&!paused&&run.revealed==null&&run.fire(i)){
@@ -394,7 +553,7 @@ document.onkeydown=e=>{
   if(dialog)closePanel();else if(run)pause();return;
  }
  if(dialog)return;
- if(!run){if(key==='enter'&&document.activeElement===document.body)start(save.open);return}
+ if(!run){if(key==='enter'&&document.activeElement===document.body)playAdventure();return}
  if(e.code==='Space'&&(!document.activeElement?.matches?.('button:focus-visible')||document.activeElement===$('turbo'))){e.preventDefault();turbo(true);return}
  if(key==='e')return powerMenu();
  const i={'1':0,'2':1,'3':2,arrowleft:0,arrowdown:1,arrowup:1,arrowright:2}[key];
@@ -564,7 +723,14 @@ function vessel(v){
  ctx.lineWidth=3.5;ctx.strokeStyle=rims[save.kit];ctx.stroke(path);
  rect(-30,1,60,12,6,grad(1,12,'#fff','#7ca2ce',rims[save.kit]),ink,2.8);
  rect(-23,4,46,3.8,2,'#4a4482');
- if(v.ice){ctx.fillStyle='#98edff99';ctx.fill(path);label('❄',0,62,47)}
+ if(v.vine){
+   for(const a of [-1,1]){
+     ctx.beginPath();ctx.moveTo(-39,59+a*20);ctx.bezierCurveTo(-15,59-a*40,22,59+a*42,39,59-a*20);
+     ctx.lineWidth=13;ctx.strokeStyle='#18402a';ctx.stroke();ctx.lineWidth=7;ctx.strokeStyle='#8cfa35';ctx.stroke();
+   }
+   ball(0,59,15,'#2cb438','#d9ff93',3);label('×',0,59,23);
+ }
+ else if(v.ice){ctx.fillStyle='#98edff99';ctx.fill(path);label('❄',0,62,47)}
  else if(n===cap)label(run.mode==='free'||run.targets.includes(v.color)?'✓':'×',0,62,31);
  else{
    const gap=cap>3?15:18;
@@ -632,7 +798,7 @@ function conveyor(){
  }
 }
 function banner(msg){
- if(!run||run.reactionUntil>run.time)return;
+ if(!run||!run.boss&&run.reactionUntil>run.time)return;
  const b=$('banner');b.textContent=msg;b.className='';void b.offsetWidth;b.className='show';
  noticeUntil=run.time+1.14;
 }
@@ -648,16 +814,17 @@ function flush(){
      if(!reduced)ripples.push({x:e.x,at:run.time,col:paints[e.lane+1],lane:e.lane});
      note(musicRoots[run.world]*[2,2.5,3,4,5,6,8][(e.combo-1)%7],.29,.085,0,1.04);
      if(e.perfect)note(1240,.19,.027,.06,1.3);
-     save.peak=Math.max(save.peak,e.combo);break;
+     if(!run.practice)save.peak=Math.max(save.peak,e.combo);break;
     case 'miss':react(2,.52);run.laughUntil=run.time+.66;burst('Miss','#ef95bf',ground);note(170,.15,.06,0,.4);break;
     case 'notice':burst(e.msg,'#97fff5');note(720,.23,.09,0,1.4);break;
     case 'error':react(2,1.2);buzz([28,44,28]);run.laughUntil=run.time+.85;burst(e.msg,'#ff5d71');note(290,.26,.13,0,.35,'triangle');note(1030,.12,.06,.02,.4);break;
     case 'chain':
-     save.bestChain=Math.max(save.bestChain,e.count);changed=true;
+     if(!run.practice){save.bestChain=Math.max(save.bestChain,e.count);changed=true}
      arcs.push({...e,at:run.time});react(3,.66);buzz([12,32,14]);
      [1,1.25,1.5].forEach((ratio,i)=>note((280+Math.min(7,e.count)*38)*ratio,.27,.055,.047*i,1.01,'triangle'));
      break;
     case 'discovery':
+     if(run.practice)break;
      run.firstFind=!save.discoveries[e.id];save.discoveries[e.id]=true;
      if(e.id===3)save.prism=true;
      if(e.guided)run.revealed=e.id;
@@ -669,10 +836,19 @@ function flush(){
      if(!run.hot)react(1,.6);
      burst(names[e.c]+'!',paints[e.c],mouth+jar*.48);
      recipe(e.c,run.mode==='free'?run.capacity:recipes[e.c].length).forEach((c,j)=>note([0,392,494,587][c],.38,.064,.045*j,1,c===1?'triangle':'sine'));
+     if(run.practice)break;
      save.mixes++;save.found[e.c]=true;changed=true;
      if(kits.some(k=>k[2]===save.mixes))banner('New style unlocked!');
      break;
-    case 'fever':react(3,1.6);buzz([15,40,35]);save.fevers++;changed=true;banner('CHEMICAL FEVER!');[392,494,587,784,988].forEach((f,i)=>note(f,.35,.095,i*.055));break;
+    case 'fever':react(3,1.6);buzz([15,40,35]);if(!run.practice){save.fevers++;changed=true}banner('CHEMICAL FEVER!');[392,494,587,784,988].forEach((f,i)=>note(f,.35,.095,i*.055));break;
+    case 'warning':
+     note(310,.22,.07,0,.7,'triangle');note(310,.22,.07,.23,.7,'triangle');break;
+    case 'counter':
+     banner('Blocked! +150');buzz([12,36,12]);
+     [660,880,1320].forEach((f,i)=>note(f,.32,.065,i*.065,1.08));break;
+    case 'strike':
+     banner(rivals[e.move].move+'!');buzz(22);
+     note([240,460,890,160,590][e.move],.48,.10,0,e.move===0?2.2:.41,'triangle');break;
     case 'wave':banner(run.boss?'Final round!':'Wave '+run.wave);break;
     case 'reverse':banner('Reverse!');note(250,.3,.06,0,2);break;
     case 'power':banner(powers[e.key][0]);note(660,.33,.09,0,1.75);break;
@@ -691,6 +867,7 @@ function drawEffects(){
  }
 }
 function frame(t){
+ if(story)storyFrame(t);
  const elapsed=last?Math.max(0,(t-last)/1000):0;last=t;
  if(run&&!paused){
    let dt=run.mode==='rush'?Math.min(run.rushLeft,elapsed):Math.min(.12,elapsed);

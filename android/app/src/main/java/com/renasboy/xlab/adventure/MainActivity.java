@@ -1,4 +1,4 @@
-package com.renasboy.xlab.chaos.pip;
+package com.renasboy.xlab.adventure;
 
 import android.app.Activity;
 import android.os.Bundle;

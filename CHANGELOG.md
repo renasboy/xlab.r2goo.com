@@ -4,6 +4,24 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.3 — Professor Pip’s Adventure
+
+- Added a skippable opening in which Professor X breaks Pip’s rainbow prism. Collect all five shards to restore it and unlock the replayable ending.
+- Turned the lab map into **Pip’s Lab**. Five bottles fill as levels are cleared. Existing level and boss victories count toward progress.
+- Gave the five two-round bosses distinct personalities, portraits, attack warnings and moves.
+
+  | Level | Rival | Move |
+  | ---: | --- | --- |
+  | 10 | Dash | Speeds up the conveyor. |
+  | 20 | Petal | Wraps flasks in vines. |
+  | 30 | Frostbite | Freezes additional flasks. |
+  | 40 | Volt | Reverses the conveyor. |
+  | 50 | Professor X | Changes gravity and brings back earlier attacks. |
+
+- Added a counterattack. Finish a flask by hand during the two-second warning to block the attack and earn 150 bonus points.
+- Made every boss available in practice from the start. Practice leaves campaign scores, discoveries and unlocks unchanged.
+- Added boss music, attack sounds, remaining-hit indicators and encounter results.
+
 ## v2.2 — Chemical Chaos
 
 - Introduced Professor Pip’s reactions and the **Secret Experiment Book**. Discover Jellybean, Glow Juice, Pocket Galaxy, Prism Burst and Captain Pip through play or guided Free Lab recipes.
