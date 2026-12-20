@@ -170,3 +170,55 @@ for(let i=0;i<6;i++)r.finish(r.targets[r.done.indexOf(false)],.5,false);
 assert.equal(r.level,20);assert.equal(r.score,1210);assert.equal(r.lives,1);assert.equal(r.charge,2);assert(r.spent&&r.active('freeze'));
 r.lose('test',.4);assert.equal(r.reason,'lost');assert.equal(r.clears,1);
 console.log('Boss Rush cleared with every mouse at both speeds. Upgrade, carryover and 40 mission days passed.');
+const {machines,newLab,residents,manufacture,purchase,relocate,Rescue,settle}=require('./dist/tycoon');
+const lab=newLab();
+assert.equal(lab.gears,0);assert(!purchase(lab,'machine',1));assert(!purchase(lab,'train',0));
+assert(!purchase(lab,'decor',1));assert(!purchase(lab,'decor',0));
+function completeRescue(t){
+ while(!t.done){
+   if(t.id===0){
+     for(let frame=0;!t.aligned&&frame<300;frame++)t.tick(1/60);
+     assert(t.aligned);t.press(1);
+   }else if(t.id===1){
+     let [a,b]=t.needs;
+     assert.equal(t.press(b),'part');t.press(a);
+   }else{
+     assert.equal(t.press(1),'ignore');
+     const seen=[];let previous=0;
+     while(t.phase==='watch'){
+       if(t.lit&&t.lit!==previous)seen.push(t.lit);
+       previous=t.lit;t.tick(.05);
+     }
+     assert.deepEqual(seen,t.sequence);
+     for(const c of seen)t.press(c);
+   }
+ }
+ assert.equal(t.lives,3);assert.equal(t.round,t.goal);assert.equal(t.press(1),'ignore');
+}
+for(let id=0;id<3;id++){
+ assert(purchase(lab,'machine',id));assert(!purchase(lab,'machine',id));
+ const t=new Rescue(id,()=>.5);
+ assert.equal(settle(lab,t),0);
+ completeRescue(t);
+ assert.equal(settle(lab,t),machines[id].cost+4);
+ assert.equal(settle(lab,t),0);
+ assert.equal(residents(lab),id+1);
+ assert(lab.best[id]>=300);
+}
+assert.equal(lab.gears,12);assert(purchase(lab,'train',0));assert(!purchase(lab,'train',0));
+assert(purchase(lab,'decor',2));assert(!purchase(lab,'decor',2));assert.equal(lab.gears,2);
+assert(relocate(lab,0,2));assert.deepEqual(lab.slots,[2,1,0]);
+assert(!relocate(lab,0,4));assert(!relocate(lab,5,0));
+assert.deepEqual(Array.from({length:4},()=>manufacture(lab)),[0,0,0,2]);
+const rerun=new Rescue(0);completeRescue(rerun);assert.equal(settle(lab,rerun),5);
+assert.equal(lab.gears,9);
+for(const id of [0,1,2]){
+ const t=new Rescue(id,()=>.3);
+ for(let j=0;j<3;j++){
+   if(id===2)t.tick(4);
+   const bad=id===0?1:id===1?[1,2,3].find(c=>!t.needs.includes(c)):1+t.sequence[0]%3;
+   assert.equal(t.press(bad),'miss');
+ }
+ assert(t.done);assert.equal(settle(lab,t),0);
+}
+console.log('Tycoon progression from zero, all machines, retries, training, placement and gear payments passed.');

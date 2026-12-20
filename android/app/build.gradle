@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' version '8.7.3' }
 android {
-    namespace 'com.renasboy.xlab.mayhem'
+    namespace 'com.renasboy.xlab.tycoon'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.renasboy.xlab.mayhem'
+        applicationId 'com.renasboy.xlab.tycoon'
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '2.4'
+        versionCode 6
+        versionName '2.5'
     }
     sourceSets { main { assets.srcDirs = ['../../dist'] } }
 }

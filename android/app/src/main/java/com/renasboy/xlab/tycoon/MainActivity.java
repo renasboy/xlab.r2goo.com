@@ -1,4 +1,4 @@
-package com.renasboy.xlab.mayhem;
+package com.renasboy.xlab.tycoon;
 
 import android.app.Activity;
 import android.os.Bundle;

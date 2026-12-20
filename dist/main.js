@@ -29,7 +29,7 @@ for(let j=0;j<24;j++){
  p.style.cssText='left:'+([3,37,8,2,35,49,94,5,45,87][j]??(j*31%97))+'%;top:'+(j*37%94+3)+'%;width:'+size+'vmin;height:'+size+'vmin;animation-delay:-'+j*.57+'s';
  $('magic').append(p);
 }
-let save={pal:0,ranks:[0,0,0],rushBest:0,missionCheese:0,discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
+let save={factory:newLab(),pal:0,ranks:[0,0,0],rushBest:0,missionCheese:0,discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
 try{Object.assign(save,JSON.parse(localStorage.getItem('xlab-v2')||'{}'))}catch{}
 const persist=()=>{try{localStorage.setItem('xlab-v2',JSON.stringify(save))}catch{}};
 let audio,beat=0,run=null,paused=false,dialog='',page=0,lastFocus;
@@ -92,6 +92,7 @@ function dismiss(){
  if(lastFocus)lastFocus.focus({preventScroll:true});last=0;
 }
 function closePanel(){
+ if(dialog==='rescue'||dialog==='rescueResult'){rescue=null;return labView()}
  if(dialog==='story')return exitStory();
  if(dialog==='result')return home();
  if(dialog==='entry'&&!run)return notebook();
@@ -116,7 +117,7 @@ function showModes(){
    const best=id==='adventure'?total():save.best[id==='daily'?dayKey():id];
    return tile('mode-'+id,modes[id],desc+(best?'<br>Best · '+best:''),name);
  }).join('');
- modal('modes','Game modes',rushCard()+'<div class="tiles">'+s+'</div>');
+ modal('modes','Game modes',btn('lab-open',partArt(0)+'<span>Lab Tycoon<small>'+residents(factory)+' / 3 rescued</small></span><i>'+icon('play')+'</i>','arena labEntry')+rushCard()+'<div class="tiles">'+s+'</div>');
 }
 if(save.prism)save.discoveries[3]=true;
 const position=id=>(id%3*50)+'% '+(Math.floor(id/3)*50)+'%';
@@ -295,6 +296,142 @@ function unlockNotice(before){
 }
 updateHQ();
 $('squad').onclick=()=>squad();
+
+// Laboratory Tycoon
+const factory=save.factory;
+const partArt=(i,extra='')=>'<span class="part '+extra+'" aria-hidden="true" style="background-position:'+position(i)+'"></span>';
+const gearText=n=>'<span class="cogs">'+n+' <span aria-hidden="true">⚙</span><span class="srOnly"> gears</span></span>';
+let selectedRig=0,workTab='build',shelf=0,rescue=null;
+function rigName(i){return machines[i].name}
+function labView(){
+ const f=factory;
+ const bench=f.slots.map((id,i)=>{
+   const m=machines[id],ready=f.built[id];
+   return '<button class="rig'+(ready?'':' plan')+(selectedRig===id&&workTab==='build'?' current':'')+'" aria-label="'+m.name+(ready?'':' blueprint')+'" aria-pressed="'+(selectedRig===id&&workTab==='build')+'" data-action="lab-rig-'+id+'">'+partArt(id)+(f.wins[id]?partArt(6+id,'worker'):'')+'<b>'+(ready?m.name:'+ Build')+'</b></button>';
+ }).join('');
+ const decor=f.decor.map((id,i)=>'<button data-action="lab-shelf-'+i+'" aria-label="Decorate '+(i?'right':'left')+' shelf" class="shelf side'+i+(workTab==='decor'&&shelf===i?' current':'')+'">'+(id<0?'+':partArt(id+3))+'</button>').join('');
+ const ready=f.built[selectedRig],m=machines[selectedRig];
+ const tabs=[['build','Machines'],['decor','Decorate'],['staff','Team '+residents(f)+'/3']].map(([key,title])=>btn('lab-tab-'+key,title,key===workTab?'chosen':'')).join('');
+ let body='';
+ if(workTab==='build'){
+   const rescued=f.wins[selectedRig]>0;
+   const call=ready?btn('lab-start',rescued?'Run again':'Rescue '+m.mouse,'gold'):f.gears>=m.cost?btn('lab-build',m.cost?'Build · '+gearText(m.cost):'Build free','gold'):'<strong>Need '+gearText(m.cost-f.gears)+'</strong>';
+   const hint=ready?(rescued?'Best '+f.best[selectedRig]+' · Earn '+(f.trained[selectedRig]?5:3)+' gears per win':m.help):'Build to rescue '+m.mouse+'. '+(m.cost>f.gears?'Win another machine game or mix four flasks to earn gears.':m.help);
+   body='<div class="buildRow">'+partArt(6+selectedRig)+'<div><h2>'+m.name+'</h2><small>'+hint+'</small></div>'+call+'</div><div class="workFoot">'+btn('lab-move','Move right →')+'<small>'+f.progress+'/4 flasks · +'+production(f)+' gears</small></div>';
+ }else if(workTab==='decor'){
+   const items=ornaments.map((name,i)=>{
+     const owned=f.owns[i];
+     const label=owned?(f.decor[shelf]===i?'Remove':'Place'):'Buy · '+gearText(decorCost[i]);
+     return '<button data-action="lab-prop-'+i+'" '+(!owned&&f.gears<decorCost[i]?'disabled':'')+'>'+partArt(i+3)+'<span>'+name+'<small>'+label+'</small></span></button>';
+   }).join('');
+   body='<div class="propList">'+items+'</div><div class="workFoot">'+btn('lab-side',shelf?'Right shelf ⇄':'Left shelf ⇄')+btn('lab-light','Light · '+['Moon','Mint','Rose'][f.light])+'</div>';
+ }else{
+   body='<div class="staffList">'+machines.map(({mouse,name},i)=>{
+     const action=!f.wins[i]?btn('lab-rig-'+i,'Find'):f.trained[i]?'<strong>★ Trained</strong>':'<button data-action="lab-train-'+i+'" '+(f.gears<5?'disabled':'')+'>Train '+gearText(5)+'</button>';
+     return '<div>'+partArt(6+i,f.wins[i]?'':'unfound')+'<span>'+mouse+'<small>'+name+'</small></span>'+action+'</div>';
+   }).join('')+'</div><small class="fineprint">Each trained mouse adds 1 gear per four hand-mixed flasks and 2 per win on their machine.</small>';
+ }
+ const stage='<div class="shopScene light'+f.light+'">'+decor+'<div class="rigs">'+bench+'</div></div>';
+ modal('workshop','Lab Tycoon','<div class="ledger">'+gearText(f.gears)+'<span>'+residents(f)+' / 3 rescued</span></div>'+stage+'<div class="hqTabs">'+tabs+'</div>'+body);
+}
+function openLab(){
+ workTab='build';
+ selectedRig=machines.findIndex((m,i)=>!factory.wins[i]&&(factory.built[i]||m.cost<=factory.gears));
+ if(selectedRig<0)selectedRig=0;
+ labView();
+}
+function labAction(a){
+ const [,key,value]=a.split('-'),id=Number(value),f=factory;
+ if(key==='open')return openLab();
+ if(key==='start')return beginRescue();
+ if(key==='pad')return rescuePress(id);
+ if(key==='again'&&rescue){rescue.error=false;rescue.replay();return paintTrial()}
+ if(key==='back'){rescue=null;return labView()}
+ if(key==='next')return openLab();
+ if(key==='rig'){selectedRig=id;workTab='build'}
+ if(key==='tab')workTab=value;
+ if(key==='move')relocate(f,selectedRig,(f.slots.indexOf(selectedRig)+1)%3);
+ if(key==='shelf'){shelf=id;workTab='decor'}
+ if(key==='side')shelf=1-shelf;
+ if(key==='light')f.light=(f.light+1)%3;
+ if(key==='prop'){
+   if(!f.owns[id]&&!purchase(f,'decor',id))return;
+   if(f.decor[1-shelf]===id)f.decor[1-shelf]=-1;
+   f.decor[shelf]=f.decor[shelf]===id?-1:id;
+ }
+ if(key==='build'||key==='train'){
+   if(!purchase(f,key==='build'?'machine':'train',key==='build'?selectedRig:id))return;
+   [330,494,660,988].forEach((freq,i)=>note(freq,.35,.078,.073*i,1.05,'triangle'));buzz([15,40,25]);
+ }else plop(370+f.light*60,false);
+ persist();labView();
+}
+function beginRescue(){
+ if(!factory.built[selectedRig])return;
+ rescue=new Rescue(selectedRig);
+ const t=rescue,m=machines[t.id];
+ const controls=t.id===0?btn('lab-pad-1','Pump!','gold pumpKey'):[1,2,3].map(i=>'<button id="pad'+i+'" class="colorKey" style="--key:'+paints[i]+'" data-action="lab-pad-'+i+'">'+dot(i)+'<span>'+names[i]+'</span></button>').join('');
+ const dial=t.id===0?'<div class="pumpTrack"><div id="zone"></div><div id="needle"></div></div>':'<div id="pattern"></div>';
+ const title=factory.wins[t.id]?m.name:'Rescue '+m.mouse;
+ const demo='<div class="trialTop">'+partArt(t.id)+'<div><b>'+m.name+'</b><small>'+m.help+'</small></div></div>';
+ const consoleUI='<div class="instrument"><div id="trialStats"></div>'+dial+'<div id="feedback" aria-live="polite"></div></div>';
+ modal('rescue',title,demo+consoleUI+'<div class="pads">'+controls+'</div><div class="workFoot">'+btn('lab-back','My lab')+(t.id===2?btn('lab-again','Replay notes'):'<small>'+(t.id===0?'Space or tap':'Keys 1 · 2 · 3')+'</small>')+'</div>');
+ paintTrial();
+}
+function trialFrame(dt){
+ if(document.hidden)return;
+ const t=rescue,phase=t.phase,lit=t.lit;
+ t.tick(Math.min(.1,dt));
+ if(t.id===0)paintNeedle();
+ if(t.phase!==phase||t.lit!==lit)paintTrial();
+}
+function paintNeedle(){
+ const t=rescue;
+ $('needle').style.left=(100*t.needle)+'%';
+ $('needle').className=t.aligned?'aligned':'';
+}
+function paintTrial(){
+ const t=rescue;if(!t)return;
+ $('trialStats').innerHTML='<span aria-label="'+t.lives+' hearts">'+'♥'.repeat(t.lives)+'</span><span>'+t.round+' / '+t.goal+'</span><span>'+t.score+' pts</span>';
+ let hint=t.error?'Try again':t.note||'';
+ if(t.id===0){
+   $('zone').style.cssText='left:'+100*(t.center-t.width)+'%;width:'+200*t.width+'%';
+   paintNeedle();hint=hint||'Aim for gold';
+ }else if(t.id===1){
+   const next=t.needs.find(n=>!t.input.includes(n));
+   $('pattern').innerHTML='<b>'+dot(t.target)+' '+names[t.target]+'</b><span> = </span>'+t.needs.map(n=>'<span class="'+(t.input.includes(n)?'used':'')+'">'+dot(n)+' '+names[n]+'</span>').join(' + ');
+   hint=t.input.length?'Add '+names[next]:hint||'Mix the pair';
+ }else{
+   const watching=t.phase==='watch';
+   $('pattern').innerHTML=t.sequence.map((c,i)=>{
+     const active=watching&&t.beat===i&&t.lit;
+     return '<span class="echoNote">'+(active||i<t.input.length?dot(c):'·')+'</span>';
+   }).join('');
+   for(let i=1;i<=3;i++)$('pad'+i).className='colorKey'+(t.lit===i?' signal':'');
+   if(t.lit)note([0,392,494,659][t.lit],.37,.11);
+   hint=watching?(t.error?'Listen again':'Watch')+(t.lit?' · '+names[t.lit]:' …'):'Your turn · '+t.input.length+'/'+t.sequence.length;
+ }
+ $('feedback').textContent=hint;
+ $('feedback').className=t.error?'oops':'';
+}
+function rescuePress(i){
+ const t=rescue;if(!t)return;
+ const prior=t.precision;
+ const state=t.press(i);
+ if(state==='ignore')return;
+ t.error=state==='miss';t.note=t.precision>prior?'Bullseye! +50':state==='round'?'Good hit!':'';
+ if(t.error){note(208,.27,.12,0,.4,'triangle');buzz(35)}
+ else{plop([0,262,330,440][i],state!=='part');buzz(11)}
+ if(!t.done){paintTrial();return}
+ const first=!factory.wins[t.id],m=machines[t.id],pay=settle(factory,t);
+ rescue=null;
+ if(pay){
+   persist();[392,494,587,784,988].forEach((f,j)=>note(f,.45,.085,j*.08));
+ }
+ const title=pay?(first?m.mouse+' rescued!':'Batch complete!'):'Try again!';
+ const text=pay?('+'+pay+' gears · '+t.score+' points'+(t.precision?' · '+t.precision+' bullseyes':'')+'<br>'+(first&&residents(factory)===3?'All three mice are home!':residents(factory)+' / 3 rescued · '+factory.gears+' gears saved')):t.round+' / '+t.goal+' complete. '+m.help;
+ modal('rescueResult',title,'<div class="arrival">'+partArt(pay?6+t.id:t.id)+'</div><p>'+text+'</p>'+btn(pay?'lab-next':'lab-start',pay?'Back to lab':'Retry','gold')+btn(pay?'lab-start':'lab-back',pay?'Play again':'Back to lab','backBook'));
+}
+$('tycoon').onclick=openLab;
 
 function worldMap(i=Math.floor((save.open-1)/10)){
  page=i;
@@ -486,6 +623,7 @@ function result(){
 }
 $('panel').onclick=e=>{
  const a=e.target.closest('button')?.dataset.action;if(!a)return;
+ if(a.startsWith('lab-'))return labAction(a);
  if(a==='tasks')return modal('tasks','Daily missions',jobList()+'<p>Progress resets at midnight UTC.</p>'+btn('pause','Back to pause','gold'));
  if(a==='arena')return arena();
  if(a==='gauntlet')return start(10,'gauntlet');
@@ -639,6 +777,11 @@ document.onkeydown=e=>{
  const key=e.key.toLowerCase();
  if(key==='escape'||key==='p'){
   if(dialog)closePanel();else if(run)pause();return;
+ }
+ if(dialog==='rescue'&&rescue){
+   const lane=({'1':1,'2':2,'3':3,arrowleft:1,arrowdown:2,arrowup:2,arrowright:3})[key];
+   if(lane||rescue.id===0&&e.code==='Space'){e.preventDefault();unlock();rescuePress(lane||1)}
+   return;
  }
  if(dialog)return;
  if(!run){if(key==='enter'&&document.activeElement===document.body)playAdventure();return}
@@ -930,6 +1073,7 @@ function flush(){
      burst(names[e.c]+'!',paints[e.c],mouth+jar*.48);
      recipe(e.c,run.mode==='free'?run.capacity:recipes[e.c].length).forEach((c,j)=>note([0,392,494,587][c],.38,.064,.045*j,1,c===1?'triangle':'sine'));
      if(run.practice)break;
+     if(e.manual)manufacture(factory);
      save.mixes++;save.found[e.c]=true;changed=true;
      if(kits.some(k=>k[2]===save.mixes))banner('New style unlocked!');
      break;
@@ -970,6 +1114,7 @@ function drawEffects(){
 function frame(t){
  if(story)storyFrame(t);
  const elapsed=last?Math.max(0,(t-last)/1000):0;last=t;
+ if(rescue&&dialog==='rescue')trialFrame(elapsed);
  if(run&&!paused){
    let dt=run.mode==='rush'?Math.min(run.rushLeft,elapsed):Math.min(.12,elapsed);
    while(dt>0&&!run.reason){const step=Math.min(.025,dt);run.step(step);dt-=step}

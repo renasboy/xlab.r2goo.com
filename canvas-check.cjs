@@ -6,7 +6,7 @@ const els={board,prism:createCanvas(1,1)},document={getElementById(id){return el
 const env={Path2D,document,window:{addEventListener(){}},devicePixelRatio:1,innerWidth:1280,innerHeight:720,navigator:{userAgent:''},setInterval(){},setTimeout(){},requestAnimationFrame(){}};
 vm.createContext(env);
 function run(code){return vm.runInContext(code,env)}
-for(const f of ['engine.js','main.js'])run(fs.readFileSync('dist/'+f,'utf8'));
+for(const f of ['engine.js','tycoon.js','main.js'])run(fs.readFileSync('dist/'+f,'utf8'));
 (async()=>{
 const bg=await loadImage('dist/lab.webp');
 for(const [w,h] of [[568,320],[667,375],[1280,720],[390,844],[844,390],[320,568],[768,1024],[1024,768],[360,740],[1920,1080]]){
@@ -124,7 +124,7 @@ function reload(){
  const nodes={board:createCanvas(1,1)};
  const ctx=vm.createContext({...env,localStorage,document:{...document,getElementById(id){return nodes[id]??=el()}}});
  const invoke=src=>vm.runInContext(src,ctx);
- for(const f of ['engine.js','main.js'])invoke(fs.readFileSync('dist/'+f,'utf8'));
+ for(const f of ['engine.js','tycoon.js','main.js'])invoke(fs.readFileSync('dist/'+f,'utf8'));
  return invoke;
 }
 let read=reload();
@@ -138,3 +138,35 @@ read(`save.pal=1;buy(save,2);persist();playAdventure();pause();
 read=reload();
 assert.equal(read('save.open===4&&save.pal===1&&wallet(save)===3&&save.ranks[2]===1&&save.scores[1]===980&&!!save.jobs'),true);
 console.log('V2.3 local save migration, equipped companion and upgraded power persistence passed.');
+// Exercise the same handlers on a restored save, including keyboard input.
+read(`
+function act(action){$('panel').onclick({target:{closest(){return {dataset:{action}}}}})}
+function verifyLab(condition,msg){if(!condition)throw Error(msg)}
+home();const oldCheese=wallet(save);
+$('tycoon').onclick();verifyLab(dialog==='workshop','Title');
+act('lab-build');act('lab-start');verifyLab(dialog==='rescue','Start pump');
+for(let j=0;j<5;j++){
+ for(let k=0;k<200&&!rescue.aligned;k++)trialFrame(.025);
+ document.onkeydown({code:'Space',key:' ',preventDefault(){}});
+}
+verifyLab(dialog==='rescueResult'&&factory.gears===4,'Free rescue');
+act('lab-next');verifyLab(selectedRig===1,'Next build');
+act('lab-build');act('lab-start');
+for(let j=0;j<5;j++)for(const c of rescue.needs.slice())act('lab-pad-'+c);
+verifyLab(dialog==='rescueResult'&&factory.gears===8,'Mixer rescue');
+act('lab-next');act('lab-build');act('lab-start');act('lab-again');
+for(let j=0;j<3;j++){
+ while(rescue.phase==='watch')trialFrame(.1);
+ for(const c of rescue.sequence.slice())act('lab-pad-'+c);
+}
+verifyLab(dialog==='rescueResult'&&factory.gears===12&&residents(factory)===3,'Prism rescue');
+act('lab-next');act('lab-move');act('lab-tab-decor');act('lab-side');act('lab-prop-2');act('lab-light');
+act('lab-tab-staff');act('lab-train-0');verifyLab(factory.gears===2&&wallet(save)===oldCheese,'Wallet separation');
+act('close');showModes();act('lab-open');act('lab-start');closePanel();verifyLab(!rescue&&dialog==='workshop','Exit');
+closePanel();start(1,'free');
+for(let i=0;i<4;i++)run.finish(2,.4);flush();verifyLab(factory.gears===4,'Production');
+home();
+`);
+read=reload();
+assert.equal(read("factory.gears===4&&factory.decor.join()==='0,2'&&factory.slots.join()==='1,0,2'&&factory.light===1&&factory.trained[0]&&residents(factory)===3"),true);
+console.log('Tycoon UI, keyboard, three rescues, production and reload passed.');

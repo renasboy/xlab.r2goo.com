@@ -4,6 +4,21 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.5 — Laboratory Tycoon
+
+- Added a workshop where players can build and rearrange three machines, decorate two shelves and change the lighting.
+- Introduced three rescue games, each with its own controls and three hearts.
+
+  | Machine | Mouse | Challenge |
+  | --- | --- | --- |
+  | Pulse Pump | Pipkin | Time five taps as the needle crosses the gold zone. |
+  | Twin Mixer | Daisy | Make five mixtures by choosing the correct pair of ingredients. |
+  | Echo Prism | Orbit | Repeat a growing sequence of colors and musical notes. |
+
+- Made the first machine free. Each first win earns enough gears to help build the next machine. Players can also earn gears by replaying machines or completing four hand-mixed flasks in the main game.
+- Added worker training to increase gear production. Workshop gears and Mouse HQ cheese have separate balances.
+- Saved machine placement, decorations, rescues, training and personal bests locally.
+
 ## v2.4 — Mouse Mayhem
 
 - Opened **Mouse HQ** with four collectible companions for Adventure and Boss Rush.
