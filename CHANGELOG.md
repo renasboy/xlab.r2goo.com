@@ -4,6 +4,22 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.4 — Mouse Mayhem
+
+- Opened **Mouse HQ** with four collectible companions for Adventure and Boss Rush.
+
+  | Companion | Lifetime cheese | Ability |
+  | --- | ---: | --- |
+  | Chip | 0 | Distracts the first harmful mouse you hit. |
+  | Poppy | 5 | Restores a heart the first time you fall to one. |
+  | Bolt | 14 | Earns a power charge every three useful catches. |
+  | Luna | 28 | Adds a second to each boss warning. |
+
+- Added **Boss Rush**, a continuous run through all five rivals. Hearts, score, streaks and powers carry over. Chip and Poppy can each help only once per run when equipped.
+- Added three daily missions with automatic rewards and a midnight UTC reset. Players can check progress while paused.
+- Credited existing Adventure stars toward cheese earnings. Each new best star and each new Boss Rush milestone also earns cheese.
+- Added two permanent upgrade ranks each for chain timing, Fever duration and timed powers. Spending cheese leaves previously unlocked mice available.
+
 ## v2.3 — Professor Pip’s Adventure
 
 - Added a skippable opening in which Professor X breaks Pip’s rainbow prism. Collect all five shards to restore it and unlock the replayable ending.

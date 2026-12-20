@@ -125,3 +125,48 @@ for(const level of [20,30]){
  assert(b.vessels.every(v=>!v.ice&&!v.vine));
 }
 console.log('Boss telegraphs, counter timing, attack effects, committed drops and practice wins passed.');
+const {pals,prices,buy,wallet,earned,advanceJobs,dailyJobs,missionState}=require('./dist/engine');
+const date='2026-12-20';
+const kit=(pal,mode='adventure',level=10)=>new Run(level,mode,false,date,{pal,ranks:[2,2,2]});
+const funds={stars:{1:3,2:2,3:1},ranks:[0,0,0]};
+assert.equal(wallet(funds),6);assert(buy(funds,0));assert.equal(wallet(funds),2);
+assert(!buy(funds,0));assert(!buy(funds,1));assert(!buy(funds,9));
+assert.equal(earned(funds),6);assert(earned(funds)>=pals[1].need);
+funds.missionCheese=40;
+for(let i=0;i<3;i++){while(buy(funds,i)){}assert.equal(funds.ranks[i],2);assert(!buy(funds,i))}
+assert.equal(wallet(funds),4);
+for(let n=0;n<40;n++){
+ const day=new Date(Date.UTC(2026,11,15+n)).toISOString().slice(0,10);
+ assert.deepEqual(missionState(funds,day).counts,[0,0,0]);
+ assert.equal(new Set(dailyJobs(day).map(j=>j.key)).size,3);
+ const old=funds.missionCheese;
+ for(let pass=0;pass<2;pass++){
+  for(let j=0;j<30;j++)for(const type of ['hit','complete','chain','power']){
+   advanceJobs(funds,day,{type,perfect:true,combo:j+1,manual:true,lane:j%3});
+  }
+  assert.equal(funds.missionCheese,old+9);
+  assert.deepEqual(funds.jobs.counts,dailyJobs(day).map(j=>j.goal));
+ }
+}
+r=kit(0);r.hitMouse(r.mice[0]);assert.equal(r.lives,3);assert(r.spent);r.hitMouse(r.mice[0]);assert.equal(r.lives,2);
+r=kit(1);r.lose('a',.3);r.lose('b',.3);assert.equal(r.lives,2);r.lose('c',.3);assert.equal(r.lives,1);
+r=kit(2);for(let n=0;n<3;n++)r.reward({perfect:true,lane:0},r.vessels[0]);
+assert.equal(r.charge,2);assert(r.use('magnet'));assert.equal(r.effects.magnet,10);
+for(let n=0;n<2;n++)r.reward({perfect:true,lane:0},r.vessels[0]);
+assert.equal(r.fever,10);r.finish(1,.2);r.step(3);assert.equal(r.chain,1);r.step(.3);assert.equal(r.chain,0);
+r=kit(3);r.step(1.7);assert(r.warning);r.step(2.1);assert(r.warning);r.step(1);assert.equal(r.strikes,1);
+for(const mode of ['practice','arcade','free','zen','daily','rush']){
+ const x=kit(2,mode);assert.equal(x.pal,-1);assert.equal(x.chargeNeed,4);assert.equal(x.chainLimit,2.4);
+}
+for(const slow of [false,true])for(const pal of [0,1,2,3]){
+ const x=solve(new Run(1,'gauntlet',slow,date,{pal,ranks:[0,0,0]}));
+ assert.equal(x.reason,'win','Boss Rush '+pal+' '+slow+' '+x.level+' '+x.time);
+ assert.equal(x.clears,5);assert.equal(x.errors,0);assert.equal(x.misses,0);
+ assert.equal(x.events.filter(e=>e.type==='complete').length,30);
+ assert.deepEqual(x.events.filter(e=>e.type==='rivalCleared').map(e=>e.count),[1,2,3,4,5]);
+}
+r=kit(1,'gauntlet');r.lives=1;r.charge=2;r.spent=true;r.effects.freeze=9;r.score=10;
+for(let i=0;i<6;i++)r.finish(r.targets[r.done.indexOf(false)],.5,false);
+assert.equal(r.level,20);assert.equal(r.score,1210);assert.equal(r.lives,1);assert.equal(r.charge,2);assert(r.spent&&r.active('freeze'));
+r.lose('test',.4);assert.equal(r.reason,'lost');assert.equal(r.clears,1);
+console.log('Boss Rush cleared with every mouse at both speeds. Upgrade, carryover and 40 mission days passed.');

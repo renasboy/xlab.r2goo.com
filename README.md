@@ -1,8 +1,25 @@
-# X-Lab Colors · Professor Pip’s Adventure
+# X-Lab Colors · Mouse Mayhem
 
-Version 2.3 brings back Professor Pip for a five-lab adventure. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
+Version 2.4 adds Boss Rush, Mouse HQ, daily missions and permanent upgrades. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
 
-## New in 2.3
+## Mouse HQ
+
+Tap HQ on the home screen. The badge shows your cheese balance. Choose a mouse to see its ability, then equip one for Adventure or Boss Rush. Your existing Adventure stars count immediately. Each additional best star is worth one cheese. Replaying a level without improving its star rating gives no additional cheese. Each new personal best boss in Boss Rush is worth two cheese. Daily missions award two, three and four cheese. Spending cheese on upgrades never reduces lifetime earnings or relocks a mouse.
+
+| Mouse | Lifetime cheese | Ability |
+| --- | --- | --- |
+| Chip | 0 | Distracts the first harmful mouse you hit. The green Scientist still helps. |
+| Poppy | 5 | Gives one heart back the first time you fall to one. |
+| Bolt | 14 | Earn a power every three useful catches. |
+| Luna | 28 | Three seconds to block each boss attack. |
+
+Chip and Poppy refresh once per Adventure level or at the start of a new Boss Rush. In Upgrades, tap a price to buy a permanent rank. The first rank costs four cheese, the second ten. Each rank adds 0.4 seconds to the chain timer, one second to Fever or one second to timed powers depending on the upgrade. All other modes and boss practice keep their original rules.
+
+Missions refresh each day at 00:00 UTC. Progress is automatic in every mode except practice. A useful drop is a valid catch. Power-assisted Rainbow Drop completions do not count for hand-mixing missions. A combo mission tracks the highest catch streak and chain missions count successful links between flasks. All progress is local.
+
+Open Boss Rush in HQ or Modes. You begin with three hearts. Defeat all five rivals in order, with two rounds per rival. Your hearts, power charges, active buffs and score carry over immediately. No Adventure levels or shards are unlocked here. Retry restarts at Dash. The highest score and farthest rival defeated are saved locally.
+
+## Professor Pip’s Adventure
 
 The first Play opens a skippable ten-second story. Tap Next to advance each scene, or Skip intro to jump straight to your saved level. Subsequent plays resume immediately. In Labs, tap any of the five bottles to see the rival and select levels or practice. Each completed Adventure level fills a tenth of a bottle. Boss victories recover prism shards, including wins already in your web save. Collect all five for the ending. The opening and unlocked ending are replayable in Labs.
 
@@ -28,13 +45,13 @@ The red book beside the trophy opens the Secret Experiment Book. Select a page t
 | Prism burst | Orange, green, violet |
 | Captain Pip | Red, yellow, blue |
 
-A chain requires manual completions no more than 2.4 seconds apart. Each extra flask adds another 50 points to its bonus up to 250, doubled during Fever. A wrong recipe resets the chain. The precision streak is separate. Five perfect catches have base multipliers of 1, 1.25, 1.5, 1.75 and 2, then Fever takes over. A missed drop breaks the precision streak. A Rainbow Drop can finish a target but cannot add a chain link or a discovery step.
+By default, a chain requires manual completions no more than 2.4 seconds apart. Each extra flask adds another 50 points to its bonus up to 250, doubled during Fever. A wrong recipe resets the chain. The precision streak is separate. Five perfect catches have base multipliers of 1, 1.25, 1.5, 1.75 and 2, then Fever takes over. A missed drop breaks the precision streak. A Rainbow Drop can finish a target but cannot add a chain link or a discovery step.
 
 Liquid motion responds to drop position, speed changes and reversals. The game uses a damped surface animation. Reduced motion suppresses the splash, swirl and arc animations. Pip reacts to mistakes, chains and good catches. Conveyor mice jump and laugh. On supporting devices, Pause includes a vibration toggle.
 
 ## Playing
 
-Press Play to continue Adventure. Labs opens Pip’s Lab. Modes opens all six games. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
+Press Play to continue Adventure. Labs opens Pip’s Lab. Modes opens all seven games. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
 
 Tap a red, yellow or blue dispenser. A bright line means the drop fits a recipe. A gold ring marks perfect timing. The dots beneath each target are the ingredients for one flask, in any order. When there is only one possible next color, look for it over the flask. Hold the blue fast-forward button to speed the belt up. Pause for a slow belt, auto advance, sound and music settings.
 
@@ -43,6 +60,7 @@ On desktop use 1, 2 and 3, or left, up/down and right. Space accelerates, E open
 | Mode | Goal |
 | --- | --- |
 | Adventure | 50 experiments. Ten per world with a two-round boss at the end of each. Auto advance carries streaks, power charges and active bonuses through normal level transitions. |
+| Boss Rush | Beat five rivals in a single run. |
 | Arcade | Survive increasingly fast orders with three hearts. |
 | Rush | Maximize points in 60 seconds of unpaused play. |
 | Zen | Mix without losing lives or racing a clock. |
@@ -76,11 +94,11 @@ The game uses Canvas 2D for motion and glassware, HTML for the controls, and Web
 
 Serve the contents of dist/ at any static site root or subdirectory. A local command is `python3 -m http.server 8080 --directory dist`. Use a current browser with JavaScript enabled. Run `python3 bundle.py` for the one-file offline edition. Some browsers restrict saved data on local files.
 
-Run `node tests.cjs` with Node 18 or newer. Tests exercise timed input through all 50 levels at both belt speeds, endless waves, daily puzzles, power effects, Fever, lives, the Rush deadline, mouse behavior, all five discoveries, chain timing, precision multipliers, damped motion and duplicate recipes. For optional headless canvas checks install @napi-rs/canvas and run `node canvas-check.cjs`. Its mock DOM checks script transitions and canvas drawing at ten sizes. It does not render the HTML overlay or test real browser input.
+Run `node tests.cjs` with Node 18 or newer. Tests exercise timed input through all 50 levels at both belt speeds, endless waves, daily puzzles, power effects, Fever, lives, the Rush deadline, mouse behavior, all five discoveries, chain timing, precision multipliers, damped motion and duplicate recipes. They also cover Boss Rush with all four companions, upgrade purchases, mission payouts and date rollover. For optional headless canvas checks install @napi-rs/canvas and run `node canvas-check.cjs`. Its mock DOM checks script transitions and canvas drawing at ten sizes. It does not render the HTML overlay or test real browser input.
 
 ## Android build
 
-Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.adventure is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
+Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.mayhem is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
 
 The supplied APK is a test build. No Android SDK was available in the build environment. The included test_apk.py packs equivalent WebView bytecode, resources and a manifest for this single activity. It uses Python 3 and cryptography, and creates a fresh disposable signing key each time. The signing tool splits package sections into one MiB chunks. For changes to native code and for releases use the Android Studio project and your own persistent signing key. An APK signed with a different key cannot update this test installation in place. Removing an installation loses its local scores.
 

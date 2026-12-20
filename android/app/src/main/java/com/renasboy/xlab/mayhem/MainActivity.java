@@ -1,4 +1,4 @@
-package com.renasboy.xlab.adventure;
+package com.renasboy.xlab.mayhem;
 
 import android.app.Activity;
 import android.os.Bundle;

@@ -29,7 +29,7 @@ for(let j=0;j<24;j++){
  p.style.cssText='left:'+([3,37,8,2,35,49,94,5,45,87][j]??(j*31%97))+'%;top:'+(j*37%94+3)+'%;width:'+size+'vmin;height:'+size+'vmin;animation-delay:-'+j*.57+'s';
  $('magic').append(p);
 }
-let save={discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
+let save={pal:0,ranks:[0,0,0],rushBest:0,missionCheese:0,discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
 try{Object.assign(save,JSON.parse(localStorage.getItem('xlab-v2')||'{}'))}catch{}
 const persist=()=>{try{localStorage.setItem('xlab-v2',JSON.stringify(save))}catch{}};
 let audio,beat=0,run=null,paused=false,dialog='',page=0,lastFocus;
@@ -95,7 +95,7 @@ function closePanel(){
  if(dialog==='story')return exitStory();
  if(dialog==='result')return home();
  if(dialog==='entry'&&!run)return notebook();
- if(dialog==='guide'&&run)return pause();
+ if((dialog==='guide'||dialog==='tasks')&&run)return pause();
  dismiss();
 }
 const dayKey=()=>new Date().toISOString().slice(0,10);
@@ -116,7 +116,7 @@ function showModes(){
    const best=id==='adventure'?total():save.best[id==='daily'?dayKey():id];
    return tile('mode-'+id,modes[id],desc+(best?'<br>Best · '+best:''),name);
  }).join('');
- modal('modes','Game modes','<div class="tiles">'+s+'</div>');
+ modal('modes','Game modes',rushCard()+'<div class="tiles">'+s+'</div>');
 }
 if(save.prism)save.discoveries[3]=true;
 const position=id=>(id%3*50)+'% '+(Math.floor(id/3)*50)+'%';
@@ -155,6 +155,7 @@ function react(face,seconds){
  run.face=face;run.faceUntil=run.time+seconds;
 }
 function feedbackHUD(){
+ if(!$('reward').hidden&&run.time>run.rewardUntil)$('reward').hidden=true;
  if(run.boss){
    const rival=rivals[run.world],p=$('pip');
    if(p.dataset.face!=='boss'+run.world){
@@ -176,7 +177,12 @@ function feedbackHUD(){
    $('duel').className=run.warning?'danger':'';
  }else{
  const face=run.reaction===4&&run.reactionUntil>run.time?8:run.time<run.faceUntil?run.face:run.hot?3:0;
- if($('pip').dataset.face!==String(face)){
+ if(face===0&&run.pal>=0){
+   if($('pip').dataset.face!=='pal'+run.pal){
+     $('pip').dataset.face='pal'+run.pal;$('pip').className='pal';$('pip').style.backgroundPosition=palPosition(run.pal);
+     $('pip').setAttribute('aria-label',pals[run.pal].name);
+   }
+ }else if($('pip').dataset.face!==String(face)){
    $('pip').className='sticker';$('pip').setAttribute('aria-label','Professor Pip');
    $('pip').dataset.face=face;
    $('pip').style.backgroundPosition=position(face);
@@ -186,7 +192,7 @@ function feedbackHUD(){
  if(run.chain){
    const msg=run.chain>1?'Chain ×'+run.chain:'Chain ready';
    if($('chainText').textContent!==msg)$('chainText').textContent=msg;
-   $('chainBar').style.transform='scaleX('+Math.max(0,1-(run.time-run.lastMix)/chainWindow)+')';
+   $('chainBar').style.transform='scaleX('+Math.max(0,1-(run.time-run.lastMix)/run.chainLimit)+')';
  }
  $('newFind').hidden=run.boss||!(run.reactionUntil>run.time);
  if(!$('newFind').hidden){
@@ -234,6 +240,62 @@ function station(i,selected){
  ${won?`<path d="M42 37L57 59L42 82L27 59Z" fill="${ink}" stroke="#fff" stroke-width="3"/><path d="M42 37V59H27ZM57 59H42V82Z" fill="white" opacity=".75"/>`:''}
  </svg><span>${won?'★ ':''}${count}/10</span></button>`;
 }
+const palPosition=i=>(i%2*100)+'% '+(Math.floor(i/2)*100)+'%';
+const palArt=i=>'<span class="pal" style="background-position:'+palPosition(i)+'" aria-hidden="true"></span>';
+const wedge='<svg class="cheddar" viewBox="0 0 42 38" aria-hidden="true"><path d="M3 19L27 3Q37 6 39 15V31L3 35Z" fill="#ffb414" stroke="#572039" stroke-width="3" stroke-linejoin="round"/><path d="M3 19L27 3Q37 6 39 15Z" fill="#fff078" stroke="#743324" stroke-width="2"/><g fill="#e97312"><circle cx="12" cy="27" r="3"/><circle cx="30" cy="24" r="5"/><ellipse cx="25" cy="12" rx="4" ry="2"/></g></svg>';
+function updateHQ(){
+ $('squad').innerHTML=palArt(save.pal)+'<span>HQ</span><b>'+wedge+wallet(save)+'</b>';
+ $('squad').setAttribute('aria-label','Mouse HQ, '+wallet(save)+' cheese. Companions, missions and upgrades.');
+}
+function rushCard(){
+ return btn('arena','<span class="lineup">'+rivals.map((_,i)=>portrait(i)).join('')+'</span><span>Boss Rush<small>'+save.rushBest+' / 5 best</small></span><i>'+icon('play')+'</i>','arena');
+}
+function jobList(){
+   const day=dayKey(),{counts}=missionState(save,day);
+   return '<div class="jobs">'+dailyJobs(day).map(({title,goal,reward},i)=>
+     '<div><div><b>'+title+'</b><small>'+counts[i]+' / '+goal+'</small><progress max="'+goal+'" value="'+counts[i]+'"></progress></div><strong>'+(counts[i]===goal?'✓ ':'' )+'+'+reward+wedge+'</strong></div>').join('')+'</div>';
+}
+function squad(tab='pals',id=save.pal){
+ const tabs=[['pals','Mice'],['tasks','Missions'],['gear','Upgrades']].map(([key,title])=>btn('hq-'+key,title,tab===key?'chosen':'')).join('');
+ const funds='<div class="funds">'+wedge+wallet(save)+' cheese <small>· '+earned(save)+' earned</small></div>';
+ let content='';
+ if(tab==='pals'){
+   const friends=pals.map((p,i)=>btn('pick-'+i,palArt(i)+'<span>'+p.name+'</span>'+(i===save.pal?'<b>✓</b>':p.need>earned(save)?'<b><i>'+icon('lock')+'</i></b>':''),'pick'+(id===i?' selected':'')+(p.need>earned(save)?' locked':''))).join('');
+   const p=pals[id],need=p.need-earned(save);
+   const action=need>0?btn('hq-tasks','Earn '+need+' more','earn'):save.pal===id?'<strong class="equipped">✓ Equipped</strong>':btn('equip-'+id,'Equip '+p.name,'equip');
+   content='<div class="friends">'+friends+'</div><div class="ability"><div><h2>'+p.ability+'</h2><span>'+p.info+'</span></div>'+action+'</div>'+rushCard();
+ }else if(tab==='tasks'){
+   content=jobList()+'<p>Rewards are automatic. Play any mode except practice. New missions at midnight UTC.</p>'+btn('play','Play Adventure','gold');
+ }else{
+   content='<div class="jobs gear">'+upgrades.map(([name,detail,unit,step],i)=>{
+     const rank=save.ranks[i],price=prices[rank],value=Math.round(step*(rank+(price?1:0))*10)/10;
+     const action=!price?'<strong>Max ✓</strong>':'<button data-action="buy-'+i+'" '+(price>wallet(save)?'disabled':'')+' aria-label="Upgrade '+name+' for '+price+' cheese">'+price+wedge+'</button>';
+     return '<div><div><b>'+name+' <em>'+rank+'/2</em></b><small>'+detail+' · '+(price?'Next ':'')+'+'+value+unit+'</small></div>'+action+'</div>';
+   }).join('')+'</div><p>Each new Adventure star earns one cheese. Beat a new boss in Boss Rush for two. Spending keeps every mouse unlocked.</p>';
+ }
+ modal('hq','Mouse HQ',funds+'<div class="hqTabs">'+tabs+'</div>'+content+'<small class="fineprint">Companions and upgrades apply to Adventure and Boss Rush.</small>');
+}
+function arena(){
+ const best=save.best.gauntlet||0;
+ modal('arena','Boss Rush','<div class="lineup">'+rivals.map((_,i)=>portrait(i)).join('')+'</div><p>Five bosses in a row. Carry your hearts, streak and powers from Dash to Professor X. Finish a flask during a warning to block.</p><div class="partner">'+palArt(save.pal)+'<div>'+pals[save.pal].name+' · '+pals[save.pal].ability+'<small>'+pals[save.pal].info+'</small></div></div><p>Best · '+save.rushBest+'/5 bosses · '+best.toLocaleString()+' pts</p>'+btn('gauntlet','Start Boss Rush','gold')+btn('hq-pals','Mouse HQ','backBook'));
+}
+function rushResult(win){
+ const head=win?'Clean sweep!':rivals[run.world].name+' stopped you';
+ const faces='<div class="lineup">'+rivals.map((_,i)=>'<span class="'+(i<run.clears?'beaten':'remaining')+'">'+portrait(i)+'</span>').join('')+'</div>';
+ modal('result',head,faces+'<p>'+run.clears+' / 5 bosses · '+run.blocked+' attacks blocked<br>'+run.score.toLocaleString()+' pts · Best '+save.best.gauntlet.toLocaleString()+'</p><small>'+pals[run.pal].name+' · '+run.peak+' best combo · '+wallet(save)+' cheese</small>'+btn('gauntlet','Try again','gold')+'<div class="actions">'+btn('returnHQ','Mouse HQ')+btn('home','Home')+'</div>',false);
+}
+function pingHQ(msg){
+ $('reward').textContent=msg;$('reward').hidden=false;
+ run.rewardUntil=run.time+1.65;
+ [523,784,1047].forEach((f,i)=>note(f,.32,.045,i*.08));
+}
+function unlockNotice(before){
+ const newPal=pals.filter(p=>p.need>before&&p.need<=earned(save)).pop();
+ if(newPal)pingHQ(newPal.name+' joined Mouse HQ!');
+}
+updateHQ();
+$('squad').onclick=()=>squad();
+
 function worldMap(i=Math.floor((save.open-1)/10)){
  page=i;
  const n=shards(),r=rivals[i],l=(i+1)*10;
@@ -336,10 +398,10 @@ function choose(n){
  modal('levels','Adventure','<small>Best total · '+total().toLocaleString()+' points</small><div class="scene" data-world="'+page+'"><h2>'+labs[page]+'</h2><small>'+descriptions[page]+'</small></div><div class="grid">'+s+'</div><div class="pager"><button data-action="prev" '+(!page?'disabled':'')+'>Back</button>'+btn('map','Pip’s Lab')+'<button data-action="more" '+(page===4?'disabled':'')+'>Next</button></div>');
 }
 function guide(){
- modal('guide','How to play','<p>Tap the colored dispensers as the flasks roll by. A bright mint line means a useful catch. A gold ring marks perfect timing.</p><div class="example">'+dot(2)+' + '+dot(3)+' = '+dot(4)+'</div><p>Match the dots in any order in one flask. A miss breaks your streak. Wrong mixes and most mice cost a heart. Blue goggles on a green mouse mean help!</p><p>Finish flasks within 2.4 seconds to chain them. Perfect catches build up to double points. Five trigger eight seconds of Fever. Every four useful drops earn a power. Hold the fast-forward button to speed up.</p><small>Use 1, 2, 3 or arrow keys · Space for speed · E for powers · P to pause</small>'+btn(run?'pause':'play',run?'Got it':'Play','gold'));
+ modal('guide','How to play','<p>Tap the colored dispensers as the flasks roll by. A bright mint line means a useful catch. A gold ring marks perfect timing.</p><div class="example">'+dot(2)+' + '+dot(3)+' = '+dot(4)+'</div><p>Match the dots in any order in one flask. A miss breaks your streak. Wrong mixes and most mice cost a heart. Blue goggles on a green mouse mean help!</p><p>Finish flasks within '+(run?.chainLimit||2.4).toFixed(1)+' seconds to chain them. Perfect catches build up to double points. Five trigger '+(run?.feverDuration||8)+' seconds of Fever. Every '+(run?.chargeNeed||4)+' useful drops earn a power. Hold the fast-forward button to speed up.</p><small>Use 1, 2, 3 or arrow keys · Space for speed · E for powers · P to pause</small>'+btn(run?'pause':'play',run?'Got it':'Play','gold'));
 }
 const kits=[['Classic','Violet glass and lab goggles',0],['Starlight','Gold rims, stars and crowns',5],['Neon','Teal tubes, neon rings and visors',15],['Royal','Ruby glass, gems and top hats',35]];
-const medals=()=>[['Chain reaction',save.bestChain>=5,'Chain five flasks'],['Pip’s apprentice',Object.keys(save.discoveries).length===5,'Find all five secret experiments'],['Prism burst',!!save.prism,'Free Lab · Orange, green, then violet'],['First reaction',save.mixes>0,'Make a color'],['On fire',save.fevers>0,'Trigger Fever'],['Lab legend',save.peak>=12,'12 catches in a row'],['Chromatic',Object.keys(save.found).length===13,'Discover all 13 colors'],['World tour',Object.keys(save.played).length===6,'Play all six modes'],['Professor',!!save.stars[50],'Beat Professor X'],['Midnight ink',!!save.found[0],'Mix all three primaries']];
+const medals=()=>[['Rush champion',save.rushBest===5,'Win Boss Rush'],['Full house',earned(save)>=28,'Collect all four mice'],['Chain reaction',save.bestChain>=5,'Chain five flasks'],['Pip’s apprentice',Object.keys(save.discoveries).length===5,'Find all five secret experiments'],['Prism burst',!!save.prism,'Free Lab · Orange, green, then violet'],['First reaction',save.mixes>0,'Make a color'],['On fire',save.fevers>0,'Trigger Fever'],['Lab legend',save.peak>=12,'12 catches in a row'],['Chromatic',Object.keys(save.found).length===13,'Discover all 13 colors'],['World tour',cards.every(([id])=>save.played[id]),'Play the six classic modes'],['Professor',!!save.stars[50],'Beat Professor X'],['Midnight ink',!!save.found[0],'Mix all three primaries']];
 function markNew(){if(save.mixes>save.stamp&&kits.some(k=>save.mixes>=k[2]&&save.stamp<k[2]))$('collection').className='round new'}
 function collection(tab='colors'){
  save.stamp=save.mixes;persist();$('collection').className='round';
@@ -357,12 +419,12 @@ function collection(tab='colors'){
 markNew();
 function powerMenu(){
  if(!run||run.reason)return;
- modal('power','Power-ups','<p>'+run.charge+' charges · Earn one every four catches</p><div class="tiles">'+Object.entries(powers).map(([key,[name,desc]],i)=>tile('power-'+key,name,desc,['❄','✦','⊕','↺','▰','ϟ'][i],!run.charge||key==='rainbow'&&run.mode==='free')).join('')+'</div>'+btn('resume','Resume','gold'));
+ modal('power','Power-ups','<p>'+run.charge+' charges · Earn one every '+run.chargeNeed+' catches</p><div class="tiles">'+Object.entries(powers).map(([key,[name,desc]],i)=>tile('power-'+key,name,desc.replace(/(\d+) seconds/,(_,n)=>(+n+run.powerBonus)+' seconds'),['❄','✦','⊕','↺','▰','ϟ'][i],!run.charge||key==='rainbow'&&run.mode==='free')).join('')+'</div>'+btn('resume','Resume','gold'));
 }
 function pause(){
  if(!run||run.reason)return;
  const setting=(k,t)=>'<div class="row">'+t+'<button data-action="'+k+'" aria-pressed="'+save[k]+'">'+(save[k]?'On':'Off')+'</button></div>';
- modal('pause','Paused','<small>'+(run.practice?'Boss practice':modes[run.mode])+' · '+run.completed+' mixes · '+run.score+' pts</small>'+(run.boss?'<p>'+rivals[run.world].tip+' Finish a flask during a warning to block the attack and score 150 extra points.</p>':'')+setting('music','Music')+setting('fx','Sound effects')+(navigator.vibrate?setting('haptics','Haptics'):'')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+(run.mode==='free'?btn('notebook','Book'):'')+btn('home','Home')+'</div>');
+ modal('pause','Paused','<small>'+(run.practice?'Boss practice':modes[run.mode])+' · '+(run.gauntlet?run.clears+'/5 bosses':run.completed+' mixes')+' · '+run.score+' pts</small>'+(run.pal>=0?'<div class="partner">'+palArt(run.pal)+'<div>'+pals[run.pal].name+(run.spent?' · Used':' · '+pals[run.pal].ability)+'<small>'+pals[run.pal].info+'</small></div></div>':'')+(run.boss?'<p>'+rivals[run.world].tip+' Finish a flask during a warning to block the attack and score 150 extra points.</p>':'')+setting('music','Music')+setting('fx','Sound effects')+(navigator.vibrate?setting('haptics','Haptics'):'')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+(run.practice?'':btn('tasks','Missions'))+(run.mode==='free'?btn('notebook','Book'):'')+btn('home','Home')+'</div>');
 }
 function saveScore(){
  if(!run||run.mode==='adventure'||run.practice)return;
@@ -388,6 +450,7 @@ function continueAdventure(stars){
  hud();
 }
 function result(){
+ const before=earned(save);
  const win=run.reason==='win',l=run.level,campaign=run.mode==='adventure';
  const stars=run.errors===0&&run.misses===0?3:run.errors<2&&run.misses<=3?2:1;
  if(win&&campaign){
@@ -396,7 +459,14 @@ function result(){
  saveScore();
  if(win||run.reason==='time')[523,659,784,1047].forEach((f,i)=>note(f,.45,.11,.105*i));
  else{note(320,.44,.09,0,.4);note(220,.45,.09,.16,.5)}
- if(campaign&&win&&save.auto&&!run.boss)return continueAdventure(stars);
+ if(run.gauntlet)return rushResult(win);
+ if(campaign&&win&&save.auto&&!run.boss){
+   const remaining=run.rewardUntil-run.time;
+   const msg=$('reward').hidden?'':$('reward').textContent;
+   continueAdventure(stars);
+   if(msg){$('reward').textContent=msg;$('reward').hidden=false;run.rewardUntil=Math.min(remaining,1.1)}
+   unlockNotice(before);return;
+ }
  if(run.boss){
    const boss=rivals[run.world];
    const ending=win&&campaign&&l===50&&shards()===5;
@@ -416,6 +486,24 @@ function result(){
 }
 $('panel').onclick=e=>{
  const a=e.target.closest('button')?.dataset.action;if(!a)return;
+ if(a==='tasks')return modal('tasks','Daily missions',jobList()+'<p>Progress resets at midnight UTC.</p>'+btn('pause','Back to pause','gold'));
+ if(a==='arena')return arena();
+ if(a==='gauntlet')return start(10,'gauntlet');
+ if(a==='returnHQ'){home();return squad()}
+ if(a.startsWith('hq-'))return squad(a.slice(3));
+ if(a.startsWith('pick-')){
+   squad('pals',+a.slice(5));
+   $('panel').querySelector('[data-action="'+a+'"]').focus({preventScroll:true});return;
+ }
+ if(a.startsWith('equip-')){
+   const id=+a.slice(6);
+   if(pals[id]&&pals[id].need<=earned(save)){save.pal=id;persist();updateHQ();plop(450,true);squad()}
+   return;
+ }
+ if(a.startsWith('buy-')){
+   if(buy(save,+a.slice(4))){persist();updateHQ();plop(590,true);buzz(18);squad('gear')}
+   return;
+ }
  if(/^l\d+$/.test(a))return start(+a.slice(1));
  if(a==='notebook'){if(run)home();return notebook()}
  if(a.startsWith('entry-'))return entry(+a.slice(6));
@@ -448,7 +536,7 @@ $('play').onclick=playAdventure;$('modes').onclick=showModes;$('collection').onc
 $('power').onclick=powerMenu;
 function home(){
  saveScore();run=null;dismiss();$('game').hidden=true;$('pause').hidden=true;$('help').hidden=false;
- $('home').hidden=false;markNew();$('play').focus();
+ $('home').hidden=false;updateHQ();markNew();$('play').focus();
 }
 const canvas=$('board'),ctx=canvas.getContext('2d');
 let finishAt=0,arcs=[],ripples=[];
@@ -476,13 +564,13 @@ for(let i=0;i<3;i++){
 }
 window.addEventListener('resize',resize);resize();
 function rushText(){
- return run.practice?'Practice':run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
+ return run.gauntlet?'Rush '+(run.world+1)+'/5':run.practice?'Practice':run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
 }
 function hud(){
  feedbackHUD();
  const quest=run.challenge>=0?experiments[run.challenge]:null;
  const part=quest?progress(run.challenge,run.history):0;
- const key=run.mode+'-'+run.challenge+'-'+part+'-'+run.wave+'-'+run.done.join()+'-'+run.capacity;
+ const key=run.mode+'-'+run.level+'-'+run.challenge+'-'+part+'-'+run.wave+'-'+run.done.join()+'-'+run.capacity;
  if(key!==layoutKey){
    layoutKey=key;
    $('scenery').dataset.world=run.world;
@@ -502,7 +590,7 @@ function hud(){
  const fever=run.hot;
  if($('game').className!==(fever?'hot':''))$('game').className=fever?'hot':'';
  text('feverText',fever?'FEVER ×2 · '+Math.ceil(run.fever-run.time)+'s':(run.combo>1?'×'+run.combo+' · ':'')+'Fever '+run.perfect+'/5');
- $('charge').style.width=(fever?(run.fever-run.time)*12.5:run.perfect*20)+'%';
+ $('charge').style.width=(fever?(run.fever-run.time)*100/run.feverDuration:run.perfect*20)+'%';
  text('powerNum','Power '+run.charge);
  if(run.boss)return;
  const power=Object.keys(run.effects).filter(k=>run.active(k)).slice(-2).map(k=>powers[k][0]+' '+Math.ceil(run.effects[k]-run.time)+'s').join(' · ');
@@ -524,7 +612,7 @@ $('targets').onclick=e=>{
  run.freeCapacity=run.capacity%3+1;run.order();flush();
 };
 function start(l,mode='adventure'){
- unlock();saveScore();dismiss();run=new Run(l,mode,save.slow);beat=0;finishAt=0;arcs=[];ripples=[];particles=[];flashes=[];layoutKey='';
+ unlock();saveScore();dismiss();run=new Run(l,mode,save.slow,dayKey(),save);$('reward').hidden=true;beat=0;finishAt=0;arcs=[];ripples=[];particles=[];flashes=[];layoutKey='';
  if(!run.practice){save.played[mode]=true;persist()}
  $('duel').hidden=!run.boss;$('hint').hidden=run.boss;
  $('game').hidden=false;$('pause').hidden=false;$('help').hidden=true;$('home').hidden=true;
@@ -803,8 +891,13 @@ function banner(msg){
  noticeUntil=run.time+1.14;
 }
 function flush(){
- let changed=false;
+ let changed=false,payout=0;
+ const before=run.events.length?earned(save):0;
  for(const e of run.events.splice(0)){
+   if(!run.practice&&['hit','power','complete','chain'].includes(e.type)){
+     const job=advanceJobs(save,dayKey(),e);payout+=job.payout;
+     if(job.changed)changed=true;
+   }
    const burst=(msg,col,y=mouth)=>particles.push({x:e.x,y,at:run.time,msg,col});
    switch(e.type){
     case 'hit':
@@ -814,7 +907,7 @@ function flush(){
      if(!reduced)ripples.push({x:e.x,at:run.time,col:paints[e.lane+1],lane:e.lane});
      note(musicRoots[run.world]*[2,2.5,3,4,5,6,8][(e.combo-1)%7],.29,.085,0,1.04);
      if(e.perfect)note(1240,.19,.027,.06,1.3);
-     if(!run.practice)save.peak=Math.max(save.peak,e.combo);break;
+     if(!run.practice&&e.combo>save.peak){save.peak=e.combo;changed=true}break;
     case 'miss':react(2,.52);run.laughUntil=run.time+.66;burst('Miss','#ef95bf',ground);note(170,.15,.06,0,.4);break;
     case 'notice':burst(e.msg,'#97fff5');note(720,.23,.09,0,1.4);break;
     case 'error':react(2,1.2);buzz([28,44,28]);run.laughUntil=run.time+.85;burst(e.msg,'#ff5d71');note(290,.26,.13,0,.35,'triangle');note(1030,.12,.06,.02,.4);break;
@@ -841,6 +934,13 @@ function flush(){
      if(kits.some(k=>k[2]===save.mixes))banner('New style unlocked!');
      break;
     case 'fever':react(3,1.6);buzz([15,40,35]);if(!run.practice){save.fevers++;changed=true}banner('CHEMICAL FEVER!');[392,494,587,784,988].forEach((f,i)=>note(f,.35,.095,i*.055));break;
+    case 'assist':
+     burst(e.msg,'#fff484');react(3,.6);plop(720,true);buzz(18);break;
+    case 'rivalCleared':
+     if(e.count>save.rushBest){save.rushBest=e.count;payout+=2}
+     save.best.gauntlet=Math.max(save.best.gauntlet||0,run.score);changed=true;
+     if(e.count<5){beat=0;banner('Next · '+rivals[e.count].name);buzz([20,30,20])}
+     break;
     case 'warning':
      note(310,.22,.07,0,.7,'triangle');note(310,.22,.07,.23,.7,'triangle');break;
     case 'counter':
@@ -855,6 +955,7 @@ function flush(){
    }
  }
  if(changed)persist();
+ if(payout){pingHQ('+'+payout+' cheese · Mouse HQ');unlockNotice(before)}
  hud();
 }
 function drawEffects(){

@@ -71,7 +71,7 @@ function recipe(c,cap){
 const lanes=[.18,.5,.82];
 const labs=['Little Lab','Botanical Lab','Cryo Lab','Tesla Lab','Space Lab'];
 const mouseNames=['Rookie','Speedy','Thief','Scientist','Robo','Professor X'];
-const modes={adventure:'Adventure',arcade:'Arcade',rush:'Rush',zen:'Zen',daily:'Daily challenge',free:'Free Lab'};
+const modes={gauntlet:'Boss Rush',adventure:'Adventure',arcade:'Arcade',rush:'Rush',zen:'Zen',daily:'Daily challenge',free:'Free Lab'};
 const rivals=[
  {name:'Dash',color:'#ff9c36',call:'Catch me if you can!',reply:'You beat my lap time!',move:'Speed burst',tip:'The belt speeds up for two seconds.'},
  {name:'Petal',color:'#92ef49',call:'Feed my garden!',reply:'You’ve got a green thumb.',move:'Vine snare',tip:'Vines cover flasks. Hit the green knots with any drop to cut them.'},
@@ -116,15 +116,76 @@ function progress(id,history){
    if(target.slice(0,n).every((c,j)=>history[history.length-n+j]===c))return n;
  return 0;
 }
+// A companion unlock uses lifetime earnings. Upgrades spend only the available balance.
+const pals=[
+ {name:'Chip',need:0,ability:'Cheese decoy',info:'Distracts the first harmful mouse you hit in each level or Boss Rush run.'},
+ {name:'Poppy',need:5,ability:'First aid',info:'Restores a heart the first time you drop to one in a level or Boss Rush run.'},
+ {name:'Bolt',need:14,ability:'Supercharge',info:'Earn a power charge every three useful catches instead of four.'},
+ {name:'Luna',need:28,ability:'Time bubble',info:'Adds one second to every boss warning. Finish a flask to block.'}
+];
+const upgrades=[
+ ['Chain timer','Extra time between flasks','s',.4],
+ ['Fever tank','Extra time at double points','s',1],
+ ['Power cells','Extra time on timed powers','s',1]
+];
+const prices=[4,10];
+const earned=s=>Object.values(s.stars).reduce((a,b)=>a+b,0)+(s.missionCheese||0)+2*(s.rushBest||0);
+const wallet=s=>earned(s)-(s.ranks||[]).reduce((sum,r)=>sum+prices.slice(0,r).reduce((a,b)=>a+b,0),0);
+function buy(s,i){
+ const cost=prices[s.ranks[i]];
+ if(!upgrades[i]||cost==null||cost>wallet(s))return false;
+ s.ranks[i]++;return true;
+}
+function dailyJobs(day){
+ const seed=Math.floor(Date.parse(day+'T00:00:00Z')/86400000);
+ const sets=[
+ [['hit',12,'Land useful drops'],['mix',6,'Finish flasks by hand'],['hit',18,'Land useful drops']],
+ [['perfect',5,'Make perfect catches'],['power',3,'Use powers'],['chain',2,'Link consecutive flasks']],
+ [['streak',6,'Reach a catch combo'],['red',7,'Land useful red drops'],['blue',7,'Land useful blue drops']]
+ ];
+ return sets.map((set,i)=>{
+   const [key,goal,title]=set[Math.floor(seed/[1,3,9][i])%3];
+   return {key,goal,title,reward:i+2};
+ });
+}
+function missionState(s,day){
+ if(!s.jobs||s.jobs.day!==day)s.jobs={day,counts:[0,0,0]};
+ return s.jobs;
+}
+function advanceJobs(s,day,event){
+ const {counts}=missionState(s,day);
+ let payout=0,changed=false;
+ dailyJobs(day).forEach(({key,goal,reward},i)=>{
+   if(counts[i]>=goal)return;
+   let amount=event.type===key?1:0;
+   if(event.type==='hit'&&event.perfect&&key==='perfect')amount=1;
+   if(event.type==='hit'&&key===['red','yellow','blue'][event.lane])amount=1;
+   if(event.type==='hit'&&key==='streak')amount=event.combo-counts[i];
+   if(event.type==='complete'&&event.manual&&key==='mix')amount=1;
+   if(amount<=0)return;
+   counts[i]=Math.min(goal,counts[i]+amount);changed=true;
+   if(counts[i]===goal)payout+=reward;
+ });
+ if(payout)s.missionCheese=(s.missionCheese||0)+payout;
+ return {changed,payout};
+}
 class Run{
- constructor(level=1,mode='adventure',slow=false,day=new Date().toISOString().slice(0,10)){
+ constructor(level=1,mode='adventure',slow=false,day=new Date().toISOString().slice(0,10),loadout=null){
    this.mode=mode;this.day=day;this.slow=slow;this.time=0;this.offset=.135;
-   this.level=mode==='daily'?dailyLevel(day):level;
+   this.gauntlet=mode==='gauntlet';this.clears=0;
+   this.level=this.gauntlet?10:mode==='daily'?dailyLevel(day):level;
+   const gear=(this.gauntlet||mode==='adventure')?loadout:null;
+   this.pal=gear?.pal??-1;this.spent=false;
+   const [chainRank,feverRank,powerRank]=gear?.ranks||[0,0,0];
+   this.chainLimit=chainWindow+.4*chainRank;
+   this.feverDuration=8+feverRank;this.powerBonus=powerRank;
+   this.warningTime=this.pal===3?3:2;
+   this.chargeNeed=this.pal===2?3:4;
    this.world=Math.floor((this.level-1)/10);
    this.training=['zen','free'].includes(mode);
    this.infinite=['arcade','rush','zen'].includes(mode);
    this.practice=mode==='practice';
-   this.boss=(mode==='adventure'||this.practice)&&this.level%10===0;
+   this.boss=(mode==='adventure'||this.gauntlet||this.practice)&&this.level%10===0;
    this.skillIndex=0;this.blocked=0;this.strikes=0;
    this.history=[];this.challenge=-1;this.chain=0;this.maxChain=0;this.lastMix=-10;this.lastX=0;
    this.tilt=0;this.tiltRate=0;this.lastSpeed=null;this.reactionUntil=0;
@@ -167,7 +228,7 @@ class Run{
    }
    this.flipAt=this.time+7;
    if(this.boss){
-     this.attackAt=this.time+(this.wave===1?3.6:2.9);
+     this.attackAt=this.time+this.warningTime+(this.wave===1?1.6:.9);
      this.warning=false;this.surgeUntil=this.orbitUntil=this.time;
      this.skillIndex=0;
    }
@@ -188,7 +249,7 @@ class Run{
  }
  resolveAttack(counter){
    const move=this.nextMove;
-   this.warning=false;this.attackAt=this.time+(this.wave===1?5.4:4.3);
+   this.warning=false;this.attackAt=this.time+this.warningTime+(this.wave===1?3.4:2.3);
    this.skillIndex++;
    if(counter){
      this.blocked++;this.score+=150;this.signal('counter',{move});return;
@@ -241,6 +302,9 @@ class Run{
    this.combo=0;this.perfect=0;this.chain=0;this.errors++;
    if(!this.training&&this.mode!=='rush')this.lives--;
    this.signal('error',{msg,x});
+   if(this.pal===1&&!this.spent&&this.lives===1){
+     this.spent=true;this.lives++;this.signal('assist',{msg:'Poppy +1 heart',x});
+   }
    if(this.lives===0)this.reason='lost';
  }
  flip(){
@@ -254,6 +318,9 @@ class Run{
      if(v)this.reset(v);
      this.lives=Math.min(3,this.lives+1);this.signal('notice',{msg:'Scientist rescue!',x});return;
    }
+   if(this.pal===0&&!this.spent){
+     this.spent=true;this.signal('assist',{msg:'Chip decoy!',x});return;
+   }
    if(m.type===4){this.flip();this.combo=this.perfect=0;return}
    if(m.type===2){
      const v=this.vessels.find(v=>v.drops.length&&!v.busy&&!v.pending.length);
@@ -266,11 +333,11 @@ class Run{
    const mult=shot.perfect?1+Math.min(this.perfect,4)*.25:1;
    const pts=((shot.perfect?100:60)*mult+Math.min(this.combo-1,8)*10)*(this.hot?2:1);
    this.score+=pts;
-   if(++this.chargeProgress>=4){this.chargeProgress=0;this.charge=Math.min(3,this.charge+1)}
+   if(++this.chargeProgress>=this.chargeNeed){this.chargeProgress=0;this.charge=Math.min(3,this.charge+1)}
    if(!this.hot){
      this.perfect=shot.perfect?this.perfect+1:0;
      if(this.perfect===5){
-       this.fever=this.time+8;this.perfect=0;this.feverCount++;this.lives=Math.min(3,this.lives+1);this.signal('fever');
+       this.fever=this.time+this.feverDuration;this.perfect=0;this.feverCount++;this.lives=Math.min(3,this.lives+1);this.signal('fever');
      }
    }
    this.signal('hit',{x:this.x(v),pts,mult,perfect:shot.perfect,lane:shot.lane,combo:this.combo});
@@ -283,9 +350,9 @@ class Run{
    }
    if(this.boss&&manual&&this.warning)this.resolveAttack(true);
    this.completed++;this.score+=this.hot?400:200;
-   this.signal('complete',{x,c});
+   this.signal('complete',{x,c,manual});
    if(manual){
-     this.chain=this.chain>0&&this.time-this.lastMix<=chainWindow?this.chain+1:1;
+     this.chain=this.chain>0&&this.time-this.lastMix<=this.chainLimit?this.chain+1:1;
      this.maxChain=Math.max(this.maxChain,this.chain);
      if(this.chain>1){
        const bonus=50*Math.min(this.chain-1,5)*(this.hot?2:1);
@@ -298,13 +365,22 @@ class Run{
        if(progress(id,this.history)!==sequence.length)return;
        this.signal('discovery',{id,x,guided:this.challenge===id});
        this.reactionUntil=this.time+2.35;this.reaction=id;
-       if(id===3)this.fever=this.time+8;
+       if(id===3)this.fever=this.time+this.feverDuration;
        if(this.challenge===id){this.challenge=-1;this.shots=[];this.vessels.forEach(v=>v.pending=[])}
      });
    }
    if(this.mode!=='free'&&this.done.every(Boolean)){
      if(this.infinite||(this.boss&&this.wave===1)){
        this.wave++;this.order();this.signal('wave');
+     }else if(this.gauntlet){
+       this.clears++;
+       this.signal('rivalCleared',{count:this.clears});
+       if(this.clears===rivals.length){this.reason='win';return}
+       // One continuous run. Reset the arena only, retaining the belt position,
+       // score, health, cooldowns, spent rescue, powers and streaks.
+       this.world++;this.level+=10;this.wave=1;this.completed=0;
+       this.skillIndex=0;this.reversed=false;
+       this.order();
      }else this.reason='win';
    }
  }
@@ -338,7 +414,7 @@ class Run{
    this.charge--;
    if(key==='rainbow')this.finish(this.targets[this.done.indexOf(false)],.5,false);
    else if(key==='clean'){this.shots=[];this.vessels.forEach(v=>this.reset(v))}
-   else this.effects[key]=this.time+({freeze:5,magnet:8,turbo:6,cheese:10})[key];
+   else this.effects[key]=this.time+({freeze:5,magnet:8,turbo:6,cheese:10})[key]+this.powerBonus;
    this.signal('power',{key});return true;
  }
  step(dt){
@@ -354,9 +430,9 @@ class Run{
      this.tilt+=dt*this.tiltRate;
    }
    this.offset=mod(this.offset+elapsed*speed,1.2);this.time+=elapsed;
-   if(this.time-this.lastMix>chainWindow)this.chain=0;
+   if(this.time-this.lastMix>this.chainLimit)this.chain=0;
    if(!this.boss&&this.world===3&&this.time>=this.flipAt)this.flip();
-   if(this.boss&&!this.warning&&this.attackAt-this.time<=2){
+   if(this.boss&&!this.warning&&this.attackAt-this.time<=this.warningTime){
      this.warning=true;this.signal('warning',{move:this.nextMove});
    }
    for(const v of this.vessels){
@@ -370,4 +446,4 @@ class Run{
    if(this.mode==='rush'&&this.time>=60)this.reason='time';
  }
 }
-if(typeof module!=='undefined')module.exports={Run,rivals,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};
+if(typeof module!=='undefined')module.exports={Run,pals,prices,upgrades,buy,earned,wallet,dailyJobs,advanceJobs,missionState,rivals,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};

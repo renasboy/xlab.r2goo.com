@@ -1,9 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <application android:label="X-Lab Adventure" android:icon="@drawable/icon"
+    <application android:label="X-Lab Mayhem" android:icon="@drawable/icon"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen" android:allowBackup="false"
         android:hardwareAccelerated="true">
-        <activity android:name="com.renasboy.xlab.adventure.MainActivity" android:exported="true"
+        <activity android:name="com.renasboy.xlab.mayhem.MainActivity" android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

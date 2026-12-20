@@ -86,3 +86,55 @@ home();playAdventure();run.lose('test',.5);run.lose('test',.5);run.lose('test',.
 check(dialog==='result','Loss');tap('retry');check(run.lives===3,'Retry');home();
 `);
 console.log('Story, replay, skip, lab, saved game, practice isolation, shards and ending passed.');
+run(`
+home();
+save.stars={1:3,2:2,3:1};save.open=4;save.ranks=[0,0,0];save.missionCheese=0;save.rushBest=0;save.pal=0;
+$('squad').onclick();check(dialog==='hq'&&wallet(save)===6,'Legacy wallet');
+tap('pick-3');tap('equip-3');check(save.pal===0,'Locked equip');
+tap('pick-1');tap('equip-1');check(save.pal===1,'Equip');
+tap('hq-gear');tap('buy-0');tap('buy-1');
+check(save.ranks.join()==='1,0,0'&&wallet(save)===2&&save.pal===1,'Spend');
+tap('hq-tasks');check($('panel').innerHTML.includes('<progress'),'Mission menu');
+tap('hq-pals');tap('arena');check(dialog==='arena','Arena intro');
+tap('gauntlet');check(run.gauntlet&&run.pal===1&&run.chainLimit===2.8,'Rush start');
+const campaignBefore=JSON.stringify([save.stars,save.open,save.scores]);
+for(let stage=0;stage<5;stage++){
+ check(run.world===stage,'Wrong opponent');
+ for(let i=0;i<6;i++)run.finish(run.targets[run.done.indexOf(false)],.5,false);
+ flush();frame(100+stage*16);check(save.rushBest===stage+1,'Rush best');
+}
+frame(800);check(dialog==='result'&&run.reason==='win'&&run.clears===5,'Rush win');
+check(wallet(save)===12,'Boss earnings');
+tap('gauntlet');check(run.world===0&&run.lives===3,'Retry');
+for(let i=0;i<6;i++)run.finish(run.targets[run.done.indexOf(false)],.5,false);
+flush();check(wallet(save)===12,'Duplicate reward');
+for(let i=0;i<4;i++)run.lose('test',.5);
+frame(50);frame(600);check(run.reason==='lost'&&dialog==='result','Rush loss');
+tap('returnHQ');check(!run&&dialog==='hq','Return');
+check(campaignBefore===JSON.stringify([save.stars,save.open,save.scores]),'Rush changed Adventure');
+closePanel();showModes();tap('arena');tap('gauntlet');pause();tap('retry');
+check(run.gauntlet&&run.world===0,'Pause retry');
+home();
+`);
+console.log('HQ menus, purchases, unlocks, Boss Rush wins, losses, restarts and reward isolation passed.');
+const assert=require('node:assert/strict');
+let stored=JSON.stringify({open:4,stars:{1:3,2:2,3:2},intro:true,scores:{1:980}});
+const localStorage={getItem(key){assert.equal(key,'xlab-v2');return stored},setItem(key,v){assert.equal(key,'xlab-v2');stored=v}};
+function reload(){
+ const nodes={board:createCanvas(1,1)};
+ const ctx=vm.createContext({...env,localStorage,document:{...document,getElementById(id){return nodes[id]??=el()}}});
+ const invoke=src=>vm.runInContext(src,ctx);
+ for(const f of ['engine.js','main.js'])invoke(fs.readFileSync('dist/'+f,'utf8'));
+ return invoke;
+}
+let read=reload();
+assert.equal(read('wallet(save)'),7);
+read(`save.pal=1;buy(save,2);persist();playAdventure();pause();
+ $('panel').onclick({target:{closest(){return {dataset:{action:'tasks'}}}}});
+ if(dialog!=='tasks')throw Error('Pause missions');
+ closePanel();if(dialog!=='pause')throw Error('Back to pause');
+ dismiss();powerMenu();if(!$('panel').innerHTML.includes('6 seconds'))throw Error('Power duration');
+ dismiss();run.reward({perfect:true,lane:0},run.vessels[0]);flush();home()`);
+read=reload();
+assert.equal(read('save.open===4&&save.pal===1&&wallet(save)===3&&save.ranks[2]===1&&save.scores[1]===980&&!!save.jobs'),true);
+console.log('V2.3 local save migration, equipped companion and upgraded power persistence passed.');

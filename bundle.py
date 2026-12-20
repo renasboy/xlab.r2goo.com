@@ -7,7 +7,7 @@ def uri(f,t):
     return 'data:'+t+';base64,'+b64encode((dist/f).read_bytes()).decode()
 html=(dist/'index.html').read_text()
 css=(dist/'style.css').read_text()
-for f,t in [('LilitaOne.ttf','font/ttf'),('mouse.webp','image/webp'),('lab.webp','image/webp'),('worlds.webp','image/webp'),('pip.webp','image/webp'),('crew.webp','image/webp'),('bench.webp','image/webp')]:
+for f,t in [('LilitaOne.ttf','font/ttf'),('mouse.webp','image/webp'),('lab.webp','image/webp'),('worlds.webp','image/webp'),('pip.webp','image/webp'),('crew.webp','image/webp'),('pals.webp','image/webp'),('bench.webp','image/webp')]:
     css=css.replace('url('+f+')','url("'+uri(f,t)+'")')
 html=html.replace('href="icon.png"','href="'+uri('icon.png','image/png')+'"')
 html=html.replace('src="logo.webp"','src="'+uri('logo.webp','image/webp')+'"')
@@ -18,4 +18,4 @@ for script in ('engine.js','main.js'):
     html=html.replace('<script src="'+script+'"></script>','<script>\n'+(dist/script).read_text()+'\n</script>')
 assert all(x.startswith('data:') for x in re.findall(r'(?:href|src)="(.*?)"',html))
 assert html.count('<script>')==html.count('</script>')==2
-Path('XLab-Adventure-2.3.html').write_text(html)
+Path('XLab-Mouse-Mayhem-2.4.html').write_text(html)

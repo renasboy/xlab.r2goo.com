@@ -417,3 +417,88 @@ nav{z-index:2}
 .prismCount small{display:block;color:white;font-size:.81em;margin-top:3px}
 .prismCount{border-radius:16px}
 .prize .shard{width:auto;height:clamp(108px,23vh,208px);filter:drop-shadow(0 0 18px #f992ff91);animation:prismFloat 2s ease-in-out infinite}
+
+/* Mouse Mayhem */
+.pal{display:inline-block;flex:none;width:1em;height:1em;background:url(pals.webp) no-repeat;background-size:200% 200%;filter:drop-shadow(0 3px 1px #23043466)}
+.cheddar{width:1.28em;height:1.15em;vertical-align:middle;flex:none}
+#home .options{width:106%;gap:3%;font-size:clamp(15px,1.56vw,29px)}
+#home .options button{padding:.69em .41em;gap:.31em;min-width:0}
+#home .ribbon{font-size:calc(2.07 * var(--u))}
+#squad{background:linear-gradient(#2fe0ca,#0092a5 60%,#097895);border-color:#9cfff1;box-shadow:inset 0 2px #fff8,0 5px #0f4667,0 0 0 3px #210638,0 5px 0 3px #210638}
+#squad .pal{width:2.05em;height:2.05em;margin:-.7em 0 -.34em -.1em}
+#squad b{position:absolute;display:flex;align-items:center;gap:3px;top:calc(100% - 5px);border:2px solid #ffc13d;border-radius:20px;line-height:1.12;background:#44145d;color:#fff4ab;font-size:clamp(12px,1.1vw,21px);padding:0 .52em;box-shadow:0 2px 0 #210638}
+#reward{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;background:#340c4fee;box-shadow:0 3px 8px #170530;border:2px solid #facc6d;border-radius:2em;padding:.35em 1em;color:#ffe775;font-size:clamp(16px,3vmin,30px);white-space:nowrap}
+#reward:not([hidden])~#banner{visibility:hidden}
+#panel[data-page=hq]{width:min(94vw,630px);background:radial-gradient(ellipse at 50% 25%,#7843be,#341669 57%,#250d48);padding:20px clamp(13px,3vw,24px) 18px}
+#panel[data-page=hq] #heading{margin-bottom:5px}
+.funds,.hqTabs,.friends,.partner,.ability,.lineup,.jobs>div{display:flex;align-items:center}
+.funds{justify-content:center;gap:.32em;color:#ffec96;font-size:clamp(17px,2.8vmin,26px)}
+.funds small{color:#e6d6ff}
+.hqTabs{margin:14px auto 18px;background:#1a053e;border-radius:25px;padding:4px;gap:3px}
+#panel .hqTabs button{flex:1;background:none;box-shadow:none;border:0;padding:.48em .2em;font-size:clamp(15px,2.55vmin,22px);min-height:39px;color:#dabefa}
+#panel .hqTabs button.chosen{color:#fff;background:linear-gradient(#9b64ee,#6633b8);box-shadow:inset 0 0 0 2px #c298fd}
+.friends{gap:2.2%;margin:12px auto 15px}
+#panel .pick{background:linear-gradient(#62279a,#210942);border-radius:20px;border:2px solid #b385ed;flex-direction:column;flex:1;gap:.37em;min-width:0;padding:8px 3px 10px;font-size:clamp(15px,2.5vmin,22px)}
+#panel .pick.selected{background:radial-gradient(ellipse at top,#fff4bd,#f0a82d 56%,#bd415a);border-color:#fff085;box-shadow:0 0 0 2px #461b59,0 0 18px #ffa54288}
+.pick .pal{width:94%;height:auto;aspect-ratio:1}
+.pick.locked:not(.selected) .pal{filter:saturate(.24) brightness(.77)}
+.pick b{position:absolute;right:-5px;top:-7px;display:grid;place-items:center;width:1.5em;height:1.5em;color:#fff;border-radius:50%;background:#159a91;border:2px solid #8bffe3}
+.pick.locked b{background:#391165;border-color:#c094ff}
+.pick i{width:.82em;height:.82em}
+.partner,.ability,.jobs>div{border-radius:18px;text-align:left;background:#1a083f9e;gap:.7em;padding:.75em}
+.ability,.partner{margin:12px auto;min-height:100px}
+.ability h2{color:#74fff4;font-size:1.08em;margin:0 0 3px}
+.ability>div,.jobs>div>div{flex:1}
+.ability span,.partner small,.jobs small,#panel[data-page=hq] p,.fineprint{font:600 clamp(13px,1.9vmin,16px)/1.28 system-ui;display:block;color:#f8edff}
+.fineprint{margin-top:16px;color:#d6b7fc;font-size:clamp(12px,1.75vmin,15px)}
+.ability button,.equipped,.jobs button,.jobs strong{font-size:.84em;color:#fff19a;flex:none}
+.ability .equip,.jobs button{background:linear-gradient(#27bfbc,#107091);color:white;border-color:#a1fff1}
+.partner .pal{width:3.1em;height:3.1em}
+.partner small{margin-top:4px}
+.jobs{display:grid;gap:10px}
+.jobs>div{justify-content:space-between}
+.jobs b{display:block;color:#ffe577;line-height:1.15;margin-bottom:.17em}
+.jobs em{font-size:.76em;color:#8effec;font-style:normal}
+.jobs progress{display:block;margin-top:8px;width:100%;height:.65em;border:none;background:#341666;border-radius:1em;overflow:hidden;accent-color:#00e2c1}
+.jobs progress::-webkit-progress-bar{background:#532777}
+.jobs progress::-webkit-progress-value{background:linear-gradient(#9cffd2,#06c4b8)}
+.jobs strong{display:flex;align-items:center;gap:4px}
+.jobs button{padding:.55em .75em;min-width:4.7em}
+#panel .arena{width:100%;margin:18px auto;border-radius:22px;border-color:#ff9caa;background:linear-gradient(112deg,#821465,#ca336b 50%,#852261);padding:.5em .7em;justify-content:space-between;font-size:clamp(18px,3.3vmin,28px)}
+.lineup{justify-content:center;isolation:isolate;margin:16px auto}
+.lineup .crew{font-size:min(16vw,96px)}
+.lineup>span+span{margin-left:-3%}
+.lineup .remaining{filter:grayscale(1) brightness(.6)}
+.lineup .beaten{filter:drop-shadow(0 0 7px #ffbd51)}
+.arena .lineup{flex:1;margin:0;justify-content:start;max-width:51%}
+.arena .crew{width:22%;height:auto;aspect-ratio:1}
+.arena small{display:block;font-size:.66em;color:#ffed9c;margin-top:4px}
+.arena i{color:#ffe674}
+@media(max-aspect-ratio:11/10){
+ #home .options{width:min(90vw,132%);font-size:clamp(14px,4.35vw,25px)}
+ #home .menu{bottom:max(6vh,calc(31px + env(safe-area-inset-bottom)))}
+ #home .ribbon{font-size:calc(2.5 * var(--u))}
+ #reward{top:52%}
+}
+@media(max-width:440px){
+ .ability{padding:10px;gap:8px}
+ .ability button,.equipped{font-size:14px;padding:.5em .65em}
+ #panel .pick{border-radius:14px}
+ .jobs>div{padding:.62em}
+ .arena .lineup{max-width:46%}
+ #panel .arena{padding:.65em .5em;gap:5px}
+}
+@media(min-aspect-ratio:11/10) and (max-height:570px){
+ #home .options{font-size:clamp(12px,3.5vh,18px);width:119%;margin-top:14px}
+ #home .options button{padding:.53em .2em}
+ #home .options i{display:none}
+ #home .menu{top:46%}
+ #squad b{font-size:11px;top:calc(100% - 2px)}
+ #panel[data-page=hq]{padding:10px 16px}
+ .friends{width:min(100%,395px)}
+ .ability,.partner{min-height:0}
+ #reward{top:52%}
+}
+@media(min-aspect-ratio:11/10) and (max-height:570px){
+ #home .options button{min-height:36px}
+}
