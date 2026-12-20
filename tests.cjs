@@ -55,3 +55,35 @@ r=new Run(31);r.step(7.1);assert(r.reversed);
 r=new Run(50);assert.equal(r.mice.at(-1).type,5);
 r=new Run(20);r.lives=1;r.hitMouse(r.mice.find(m=>m.type===3));assert.equal(r.lives,2);
 console.log('Passed endless waves, timer, 31 dailies, free lab, powers, mice, bosses and Fever.');
+const {experiments,progress,chainWindow}=require('./dist/engine');
+for(const [id,ex] of experiments.entries()){
+ const free=new Run(1,'free');
+ free.challenge=id;
+ free.freeCapacity=[2,3,3,2,1][id];free.order();
+ for(const [idx,c] of ex.sequence.entries()){
+   const need=recipe(c,free.capacity);
+   for(let f=0;f<1200&&free.completed===idx;f++){
+     for(let i=0;i<3;i++){
+       const a=free.aim(i);
+       if(a.v?.id===idx&&a.useful&&!a.v.pending.length&&need.includes(i+1)&&free.fire(i))need.splice(need.indexOf(i+1),1);
+     }
+     free.step(1/50);
+   }
+   assert.equal(free.completed,idx+1,ex.name);
+   assert.equal(progress(id,free.history),idx+1);
+ }
+ assert.equal(free.reaction,id);assert.equal(free.challenge,-1);
+ assert(free.events.some(e=>e.type==='discovery'&&e.id===id&&e.guided));
+}
+r=new Run(1,'free');
+r.finish(1,.15);r.step(.5);r.finish(2,.52);assert.equal(r.chain,2);
+assert.equal(r.score,450);r.step(chainWindow+.05);r.finish(2,.3);assert.equal(r.chain,1);
+r.finish(1,.4);r.lose('Wrong mix',.4);assert.equal(r.chain,0);
+r=new Run(1);r.use('rainbow');assert.equal(r.history.length,0);assert.equal(r.chain,0);
+r=new Run(1,'free');
+for(let i=0;i<5;i++)r.reward({perfect:true,lane:0},r.vessels[0]);
+assert.deepEqual(r.events.filter(e=>e.type==='hit').map(e=>e.mult),[1,1.25,1.5,1.75,2]);
+r.step(.01);r.turbo=true;r.step(.07);assert(Math.abs(r.tilt)>.01);
+for(let f=0;f<300;f++)r.step(.01);
+assert(Math.abs(r.tilt)<.001);
+console.log('All 5 secret experiments completed by timed drops. Chain, multiplier and slosh checks passed.');

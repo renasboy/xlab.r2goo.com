@@ -29,7 +29,7 @@ for(let j=0;j<24;j++){
  p.style.cssText='left:'+([3,37,8,2,35,49,94,5,45,87][j]??(j*31%97))+'%;top:'+(j*37%94+3)+'%;width:'+size+'vmin;height:'+size+'vmin;animation-delay:-'+j*.57+'s';
  $('magic').append(p);
 }
-let save={auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
+let save={discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
 try{Object.assign(save,JSON.parse(localStorage.getItem('xlab-v2')||'{}'))}catch{}
 const persist=()=>{try{localStorage.setItem('xlab-v2',JSON.stringify(save))}catch{}};
 let audio,beat=0,run=null,paused=false,dialog='',page=0,lastFocus;
@@ -79,7 +79,7 @@ const dot=c=>'<span class="swatch" role="img" aria-label="'+names[c]+'" style="-
 const btn=(a,t,cls='')=>'<button class="'+cls+'" data-action="'+a+'">'+t+'</button>';
 function modal(type,title,html,close=true){
  if(!dialog)lastFocus=document.activeElement;
- dialog=type;paused=true;turbo(false);
+ $('panel').dataset.page=type;dialog=type;paused=true;turbo(false);
  $('overlay').hidden=false;$('app').inert=true;
  $('panel').innerHTML=(close?btn('close','<i>'+icon('close')+'</i>','round close'):'')+'<h1 id="heading">'+title+'</h1>'+html;
  const x=$('panel').querySelector('.close');if(x)x.setAttribute('aria-label','Close');
@@ -92,6 +92,7 @@ function dismiss(){
 }
 function closePanel(){
  if(dialog==='result')return home();
+ if(dialog==='entry'&&!run)return notebook();
  if(dialog==='guide'&&run)return pause();
  dismiss();
 }
@@ -115,6 +116,73 @@ function showModes(){
  }).join('');
  modal('modes','Game modes','<div class="tiles">'+s+'</div>');
 }
+if(save.prism)save.discoveries[3]=true;
+const position=id=>(id%3*50)+'% '+(Math.floor(id/3)*50)+'%';
+const sticker=(id,cls='')=>'<span class="sticker '+cls+'" style="background-position:'+position(id)+'" aria-hidden="true"></span>';
+function bookCount(){
+ const count=experiments.filter((_,id)=>save.discoveries[id]).length;
+ $('foundCount').textContent=count+'/5';
+ return count;
+}
+function notebook(){
+ const count=bookCount();
+ const entries=experiments.map((e,id)=>{
+   const known=save.discoveries[id];
+   return btn('entry-'+id,sticker(4+id,known?'':'unseen')+'<span>'+(known?e.name:'Experiment '+(id+1))+'<small>'+e.sequence.map(c=>names[c]).join(' · ')+'</small></span><b class="badge">'+(known?'✓':'?')+'</b>','experiment'+(known?' known':''));
+ }).join('');
+ modal('secrets','Secret Experiment Book','<p class="note">Professor Pip’s discoveries · '+count+' of 5<br>Pick an experiment to try it in Free Lab.</p><div class="experiments">'+entries+'</div>');
+}
+function entry(id){
+ const e=experiments[id],known=save.discoveries[id];
+ const formula=e.sequence.map(c=>'<span>'+names[c]+'<span class="ingredients">'+recipes[c].split('').map(v=>dot(+v)).join(' + ')+'</span></span>').join('');
+ modal('entry',known?e.name:'Experiment '+(id+1),sticker(id+4,'specimen'+(known?'':' unseen'))+'<p class="note">'+(known?e.note:'Make each color in its own flask. Finish them in this order to reveal what’s inside.')+'</p><div class="formula">'+formula+'</div>'+btn('try-'+id,known?'Mix again':'Try in Free Lab','gold')+btn('notebook','Back to book','backBook'));
+}
+function tryExperiment(id){
+ start(1,'free');
+ run.challenge=id;run.freeCapacity=recipes[experiments[id].sequence[0]].length;
+ run.order();layoutKey='';flush();
+}
+function showExperiment(){
+ const id=run.revealed;
+ const e=experiments[id];
+ run.revealed=null;
+ const next=experiments.findIndex((_,i)=>!save.discoveries[i]);
+ modal('entry',e.name,sticker(id+4,'specimen')+'<p class="note">'+e.note+'</p>'+btn(next>=0?'try-'+next:'notebook',next>=0?'Next experiment':'See all five','gold')+'<div class="actions">'+btn('resume','Keep mixing')+btn('notebook','Book')+'</div>');
+}
+function react(face,seconds){
+ run.face=face;run.faceUntil=run.time+seconds;
+}
+function feedbackHUD(){
+ const face=run.reaction===4&&run.reactionUntil>run.time?8:run.time<run.faceUntil?run.face:run.hot?3:0;
+ if($('pip').dataset.face!==String(face)){
+   $('pip').dataset.face=face;
+   $('pip').style.backgroundPosition=position(face);
+ }
+ $('chainMeter').hidden=run.chain===0;
+ if(run.chain){
+   const msg=run.chain>1?'Chain ×'+run.chain:'Chain ready';
+   if($('chainText').textContent!==msg)$('chainText').textContent=msg;
+   $('chainBar').style.transform='scaleX('+Math.max(0,1-(run.time-run.lastMix)/chainWindow)+')';
+ }
+ $('newFind').hidden=!(run.reactionUntil>run.time);
+ if(!$('newFind').hidden){
+   $('mutation').style.backgroundPosition=position(run.reaction+4);
+   $('findName').textContent=experiments[run.reaction].name;
+   $('foundTitle').textContent=run.firstFind?'New discovery!':'Experiment complete!';
+ }
+}
+function buzz(pattern){
+ if(!save.haptics||!navigator.vibrate||document.hidden)return;
+ try{navigator.vibrate(pattern)}catch{}
+}
+function plop(freq,strong){
+ note(freq,.085,strong?.10:.055,0,2.1);
+ note(freq*1.6,.105,.032,.036,1.42);
+ if(strong)note(freq*3,.2,.032,.046,.83,'triangle');
+}
+bookCount();
+$('secrets').onclick=notebook;
+
 function worldMap(){
  const tiles=labs.map((name,i)=>{
    const count=Object.keys(save.stars).filter(n=>n>10*i&&n<=10*(i+1)).length;
@@ -131,10 +199,10 @@ function choose(n){
  modal('levels','Adventure','<small>Best total · '+total().toLocaleString()+' points</small><div class="scene" data-world="'+page+'"><h2>'+labs[page]+'</h2><small>'+descriptions[page]+'</small></div><div class="grid">'+s+'</div><div class="pager"><button data-action="prev" '+(!page?'disabled':'')+'>Back</button>'+btn('map','Map')+'<button data-action="more" '+(page===4?'disabled':'')+'>Next</button></div>');
 }
 function guide(){
- modal('guide','How to play','<p>Tap the colored dispensers as the flasks roll by. A bright mint line means a useful catch. A gold ring marks perfect timing.</p><div class="example">'+dot(2)+' + '+dot(3)+' = '+dot(4)+'</div><p>Match the dots in any order in one flask. A miss breaks your streak. Wrong mixes and most mice cost a heart. Blue goggles on a green mouse mean help!</p><p>Five perfect catches trigger eight seconds of Fever. Every four useful drops earn a power. Hold the fast-forward button to speed up.</p><small>Use 1, 2, 3 or arrow keys · Space for speed · E for powers · P to pause</small>'+btn(run?'pause':'play',run?'Got it':'Play','gold'));
+ modal('guide','How to play','<p>Tap the colored dispensers as the flasks roll by. A bright mint line means a useful catch. A gold ring marks perfect timing.</p><div class="example">'+dot(2)+' + '+dot(3)+' = '+dot(4)+'</div><p>Match the dots in any order in one flask. A miss breaks your streak. Wrong mixes and most mice cost a heart. Blue goggles on a green mouse mean help!</p><p>Finish flasks within 2.4 seconds to chain them. Perfect catches build up to double points. Five trigger eight seconds of Fever. Every four useful drops earn a power. Hold the fast-forward button to speed up.</p><small>Use 1, 2, 3 or arrow keys · Space for speed · E for powers · P to pause</small>'+btn(run?'pause':'play',run?'Got it':'Play','gold'));
 }
 const kits=[['Classic','Violet glass and lab goggles',0],['Starlight','Gold rims, stars and crowns',5],['Neon','Teal tubes, neon rings and visors',15],['Royal','Ruby glass, gems and top hats',35]];
-const medals=()=>[['Prism burst',!!save.prism,'Free Lab · Orange, green, then violet'],['First reaction',save.mixes>0,'Make a color'],['On fire',save.fevers>0,'Trigger Fever'],['Lab legend',save.peak>=12,'12 catches in a row'],['Chromatic',Object.keys(save.found).length===13,'Discover all 13 colors'],['World tour',Object.keys(save.played).length===6,'Play all six modes'],['Professor',!!save.stars[50],'Beat Professor X'],['Midnight ink',!!save.found[0],'Mix all three primaries']];
+const medals=()=>[['Chain reaction',save.bestChain>=5,'Chain five flasks'],['Pip’s apprentice',Object.keys(save.discoveries).length===5,'Find all five secret experiments'],['Prism burst',!!save.prism,'Free Lab · Orange, green, then violet'],['First reaction',save.mixes>0,'Make a color'],['On fire',save.fevers>0,'Trigger Fever'],['Lab legend',save.peak>=12,'12 catches in a row'],['Chromatic',Object.keys(save.found).length===13,'Discover all 13 colors'],['World tour',Object.keys(save.played).length===6,'Play all six modes'],['Professor',!!save.stars[50],'Beat Professor X'],['Midnight ink',!!save.found[0],'Mix all three primaries']];
 function markNew(){if(save.mixes>save.stamp&&kits.some(k=>save.mixes>=k[2]&&save.stamp<k[2]))$('collection').className='round new'}
 function collection(tab='colors'){
  save.stamp=save.mixes;persist();$('collection').className='round';
@@ -157,7 +225,7 @@ function powerMenu(){
 function pause(){
  if(!run||run.reason)return;
  const setting=(k,t)=>'<div class="row">'+t+'<button data-action="'+k+'" aria-pressed="'+save[k]+'">'+(save[k]?'On':'Off')+'</button></div>';
- modal('pause','Paused','<small>'+modes[run.mode]+' · '+run.completed+' mixes · '+run.score+' pts</small>'+setting('music','Music')+setting('fx','Sound effects')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+btn('home','Home')+'</div>');
+ modal('pause','Paused','<small>'+modes[run.mode]+' · '+run.completed+' mixes · '+run.score+' pts</small>'+setting('music','Music')+setting('fx','Sound effects')+(navigator.vibrate?setting('haptics','Haptics'):'')+setting('slow','Slow belt')+(run.mode==='adventure'?setting('auto','Auto advance'):'')+btn('resume','Resume','gold')+'<div class="actions">'+btn('retry','Retry')+btn('guide','Help')+(run.mode==='free'?btn('notebook','Book'):'')+btn('home','Home')+'</div>');
 }
 function saveScore(){
  if(!run||run.mode==='adventure')return;
@@ -173,9 +241,13 @@ function continueAdventure(stars){
  run.offset=prev.offset;
  run.perfect=prev.perfect;
  run.combo=prev.combo;run.peak=prev.combo;
+ run.chain=prev.chain;run.maxChain=prev.chain;run.lastMix=prev.lastMix-prev.time;run.lastX=prev.lastX;
+ run.history=prev.history.slice();run.reaction=prev.reaction;run.firstFind=prev.firstFind;
+ run.reactionUntil=Math.max(0,prev.reactionUntil-prev.time);
+ run.face=prev.face;run.faceUntil=prev.faceUntil-prev.time;
  run.fever=Math.max(0,prev.fever-prev.time);
  run.effects=Object.fromEntries(Object.entries(prev.effects).map(([k,end])=>[k,end-prev.time]));
- if(!run.boss)banner('★'.repeat(stars)+'  Level '+run.level);
+ if(!run.boss&&!run.reactionUntil)banner('★'.repeat(stars)+'  Level '+run.level);
  hud();
 }
 function result(){
@@ -190,19 +262,22 @@ function result(){
  if(campaign&&win&&save.auto&&!run.boss)return continueAdventure(stars);
  const title=win?(campaign?(l===50?'Lab mastered!':run.boss?'Boss defeated!':'Level complete!'):'Daily complete!'):run.reason==='time'?'Time’s up!':'Out of hearts';
  const best=campaign?total():save.best[run.mode==='daily'?run.day:run.mode];
- const details='<p>'+run.score+' points · '+run.completed+' mixes<br>Best combo ×'+run.peak+' · '+run.misses+' misses</p><small>'+(campaign?'Adventure best total':'Best score')+' · '+best.toLocaleString()+'</small>';
+ const details='<div class="diagnosis">'+sticker(win?3:run.reason==='time'?1:2)+'<p>'+run.score+' points · '+run.completed+' mixes<br>Best combo ×'+run.peak+' · Chain ×'+run.maxChain+'</p></div><small>'+(campaign?'Adventure best total':'Best score')+' · '+best.toLocaleString()+'</small>';
  const next=campaign&&win;
  modal('result',title,(win?'<div class="stars">'+'★'.repeat(stars)+'<span style="color:#80609d">'+'★'.repeat(3-stars)+'</span></div>':'')+details+btn(next?(l<50?'next':'levels'):'retry',next?(l<50?'Next level':'Labs'):'Play again','gold')+'<div class="actions">'+(next?btn('retry','Replay'):'')+btn('home','Home')+'</div>',false);
 }
 $('panel').onclick=e=>{
  const a=e.target.closest('button')?.dataset.action;if(!a)return;
  if(/^l\d+$/.test(a))return start(+a.slice(1));
+ if(a==='notebook'){if(run)home();return notebook()}
+ if(a.startsWith('entry-'))return entry(+a.slice(6));
+ if(a.startsWith('try-'))return tryExperiment(+a.slice(4));
  if(a.startsWith('world-'))return choose(+a.slice(6));
  if(a.startsWith('mode-'))return a==='mode-adventure'?choose(Math.floor((save.open-1)/10)):start(1,a.slice(5));
  if(a.startsWith('book-'))return collection(a.slice(5));
  if(a.startsWith('kit-')){save.kit=+a.slice(4);persist();return collection('styles')}
  if(a.startsWith('power-')){run.use(a.slice(6));dismiss();flush();return}
- if(['music','fx','slow','auto'].includes(a)){
+ if(['music','fx','slow','auto','haptics'].includes(a)){
    save[a]=!save[a];persist();run.slow=save.slow;
    pause();$('panel').querySelector('[data-action='+a+']').focus();return;
  }
@@ -218,7 +293,7 @@ function home(){
  $('home').hidden=false;markNew();$('play').focus();
 }
 const canvas=$('board'),ctx=canvas.getContext('2d');
-let finishAt=0;
+let finishAt=0,arcs=[],ripples=[];
 let W,H,S,mouth,nozzle,ground,dispY,jar,particles=[],flashes=[],last=0,dock,noticeUntil=0,layoutKey='';
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function resize(){
@@ -246,12 +321,18 @@ function rushText(){
  return run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
 }
 function hud(){
- const key=run.mode+'-'+run.wave+'-'+run.done.join()+'-'+run.capacity;
+ feedbackHUD();
+ const quest=run.challenge>=0?experiments[run.challenge]:null;
+ const part=quest?progress(run.challenge,run.history):0;
+ const key=run.mode+'-'+run.challenge+'-'+part+'-'+run.wave+'-'+run.done.join()+'-'+run.capacity;
  if(key!==layoutKey){
    layoutKey=key;
    $('scenery').dataset.world=run.world;
    const unique=[...new Set(run.targets)];
-   $('targets').innerHTML=run.mode==='free'?btn('size','Drops per flask · '+run.capacity):unique.map(c=>{
+   if(quest){
+     const c=quest.sequence[part];
+     $('targets').innerHTML='<div class="quest">'+sticker(run.challenge+4)+'<div>'+names[c]+' · '+(part+1)+' / '+quest.sequence.length+'<div class="ingredients">'+recipes[c].split('').map(d=>dot(+d)).join(' + ')+'</div></div>'+btn('exit','Exit')+'</div>';
+   }else $('targets').innerHTML=run.mode==='free'?btn('size','Drops per flask · '+run.capacity):unique.map(c=>{
      const remaining=run.targets.filter((t,i)=>t===c&&!run.done[i]).length;
      return '<div class="target '+(remaining?'':'done')+'"><span>'+dot(c)+names[c]+(remaining>1?'<b class="count">×'+remaining+'</b>':'')+'</span><div class="ingredients">'+(remaining?recipe(c,run.capacity).map(dot).join(' + '):'✓ Done')+'</div></div>';
    }).join('');
@@ -268,7 +349,8 @@ function hud(){
  const power=Object.keys(run.effects).filter(k=>run.active(k)).slice(-2).map(k=>powers[k][0]+' '+Math.ceil(run.effects[k]-run.time)+'s').join(' · ');
  const level=run.level;
  let hint='Match the dots in one flask';
- if(run.mode==='free')hint='Tap the count to change flask size';
+ if(quest)hint='Experiment '+(run.challenge+1)+' · Mix '+names[quest.sequence[part]].toLowerCase()+' in one flask';
+ else if(run.mode==='free')hint='Tap the count to change flask size';
  else if(run.boss)hint=(level===50?'Professor X':'Boss experiment')+' · Round '+run.wave+'/2';
  else if(run.world>0)hint=descriptions[run.world];
  else if(run.mode==='adventure'&&level<=2)hint=level===1?'Tap red on a bright line · Make 3 red flasks':'Make two yellows and one blue';
@@ -278,19 +360,20 @@ function hud(){
  if((run.world===3||run.level===50)&&run.flipAt-run.time<=2)hint='Reversing in '+Math.ceil(run.flipAt-run.time)+'s';
  text('hint',power||hint);
 }
-$('targets').onclick=()=>{
- if(!run||paused||run.mode!=='free')return;
+$('targets').onclick=e=>{
+ if(!run||paused||run.mode!=='free'||run.revealed!=null)return;
+ if(run.challenge>=0){if(e?.target.closest('button')){home();notebook()}return}
  run.freeCapacity=run.capacity%3+1;run.order();flush();
 };
 function start(l,mode='adventure'){
- unlock();saveScore();dismiss();run=new Run(l,mode,save.slow);beat=0;finishAt=0;particles=[];flashes=[];layoutKey='';
+ unlock();saveScore();dismiss();run=new Run(l,mode,save.slow);beat=0;finishAt=0;arcs=[];ripples=[];particles=[];flashes=[];layoutKey='';
  save.played[mode]=true;persist();
  $('game').hidden=false;$('pause').hidden=false;$('help').hidden=true;$('home').hidden=true;
  document.activeElement?.blur();last=0;$('banner').textContent='';noticeUntil=0;resize();flush();
  if(run.boss)banner((l===50?'Professor X':'Boss experiment')+' · 1/2');
 }
 function fire(i){
- if(run&&!paused&&run.fire(i)){
+ if(run&&!paused&&run.revealed==null&&run.fire(i)){
    flashes[i]=run.time+.13;
    if(i===0)note(196,.26,.13,0,.48,'triangle');
    else if(i===1){note(784,.4,.06);note(1568,.22,.025,.02)}
@@ -366,6 +449,107 @@ function dispenser(i){
  ctx.restore();
 }
 const bottles=['M-23 10V25Q-23 30-34 40C-58 65-42 102 0 102S58 65 34 40Q23 30 23 25V10Z','M-23 10V31L-43 80Q-50 102-30 102H30Q50 102 43 80L23 31V10Z','M-24 10V24Q-24 29-34 33Q-41 37-41 47V85Q-41 102-23 102H23Q41 102 41 85V47Q41 37 34 33Q24 29 24 24V10Z'].map(d=>new Path2D(d));
+function liquid(v,age,n,cap){
+ const t=run.time;
+ const strength=reduced?0:Math.exp(-5.3*age);
+ const oldLevel=v.prevFill||0;
+ const filled=reduced?n:n-(n-oldLevel)*Math.exp(-19*age);
+ const y=95-62*filled/cap;
+ const slant=reduced?0:Math.min(11,Math.max(-11,run.tilt));
+ const wave=x=>y+slant*x/45+(reduced?0:1.55*Math.sin(x*.076+5*t)+strength*(
+    8*Math.sin(x*.11-24*age+v.impulse*3)+
+    7*Math.cos(x*.17+18*age)*Math.exp(-Math.abs(x)/38)-
+    12*Math.exp(-Math.pow((x-v.impulse*13)/9,2))*Math.sin(age*32)));
+ const surface=()=>{
+   ctx.beginPath();ctx.moveTo(-50,wave(-50));
+   for(let j=-48;j<=50;j+=2)ctx.lineTo(j,wave(j));
+ };
+ surface();ctx.lineTo(50,112);ctx.lineTo(-50,112);ctx.closePath();
+ const col=paints[v.color];
+ paint(grad(y-4,Math.max(28,108-y),col,col,col,ink));
+ ctx.save();ctx.clip();
+ if(strength>.02&&v.old>=0){
+   const alpha=ctx.globalAlpha;
+   for(let k=0;k<4;k++){
+     const phase=k*Math.PI/2+age*12;
+     ctx.lineWidth=3+9*strength;
+     ctx.strokeStyle=k%2?paints[v.old]:paints[v.drops[n-1]];
+     ctx.globalAlpha=alpha*strength;
+     ctx.beginPath();
+     for(let q=0;q<44;q++){
+       const a=q*.14+phase;
+       const px=Math.cos(a)*(33-q*.46),py=y+8+q*.95+5*Math.sin(a);
+       if(!q)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+     }
+     ctx.stroke();
+   }
+   ctx.globalAlpha=alpha;
+ }
+ for(let j=0;j<10;j++){
+   const tt=reduced?0:t;
+   const by=101-mod(tt*(17+j*1.1)+13*j,Math.max(5,101-y));
+   ball(27*Math.sin(j*12+tt*.4),by,1+j%4,'#ffffff27','#ffffff8c',.75);
+ }
+ ctx.restore();
+ surface();paint(null,'#ffffffa8',2.4);
+}
+function reactions(){
+ const time=run.time;
+ ripples=ripples.filter(r=>time-r.at<.46);
+ for(const r of ripples){
+   const u=(time-r.at)/.46,x=r.x*W;
+   ctx.save();ctx.globalAlpha=(1-u)**1.45;
+   const scale=Math.min(1.35,jar/92);
+   for(let k=-3;k<=3;k++){
+     const vx=k*29*scale;
+     const vy=-(121+31*Math.cos(k*11))*scale;
+     const px=x+vx*u,py=mouth+vy*u+182*u*u*scale;
+     ball(px,py,Math.max(.7,(6-.5*Math.abs(k))*scale*(1-.46*u)),r.col,'#fff9',1.25);
+   }
+   ctx.beginPath();ctx.ellipse(x,mouth+3,jar*(.19+u*.44),jar*(.06+.1*u),0,0,Math.PI*2);
+   paint(null,r.col,4*(1-u)+.2);
+   ctx.restore();
+ }
+ arcs=arcs.filter(a=>time-a.at<.68);
+ for(const a of arcs){
+   const u=(time-a.at)/.68,h=Math.max(26,Math.min(146,(mouth-nozzle)*.74));
+   const x0=a.from*W,x1=a.x*W;
+   const point=f=>[x0+(x1-x0)*f+(Math.abs(x1-x0)<50?Math.sin(2*Math.PI*f)*jar*.64:0),mouth-4*h*f*(1-f)];
+   ctx.save();
+   if(!reduced){
+     ctx.globalAlpha=Math.min(1,1.65*(1-u));
+     const end=Math.min(1,u*2.7),start=Math.max(0,2*u-1);
+     const g=ctx.createLinearGradient(x0,mouth,x1,mouth-h);
+     g.addColorStop(0,'#08e1ff');g.addColorStop(.52,'#d76bff');g.addColorStop(1,'#ffec76');
+     ctx.beginPath();ctx.moveTo(...point(start));
+     for(let f=start;f<end;f+=.025)ctx.lineTo(...point(f));
+     ctx.lineTo(...point(end));
+     paint(null,g,Math.min(9,jar*.085));paint(null,'#fffadd',2);
+     ball(...point(end),6,'#fff5b4','#ffcb44',2);
+     for(let k=1;k<=8;k++){
+       const f=k/9;if(f>end||f<start)continue;
+       const [x,y]=point(f);ball(x+9*Math.sin(k*13),y-23*u,2,'#fffa8a');
+     }
+   }
+   ctx.globalAlpha=Math.min(1,(1-u)*2);
+   label('Chain +'+a.bonus,Math.max(62,Math.min(W-62,(x0+x1)/2)),mouth-h-12,Math.min(26,Math.max(15,W*.024)),'#ffec61');
+   ctx.restore();
+ }
+ if(run.reactionUntil>time&&!reduced){
+   const u=1-(run.reactionUntil-time)/2.35;
+   const tones=['#7aff58','#e8ff31','#b8a3ff','#ffdb51','#71edff'];
+   ctx.save();ctx.globalAlpha=.88*Math.sin(Math.PI*u);
+   for(let j=0;j<22;j++){
+     const a=j*2.4+u*3,r=(.12+u*.48)*(1+j%3*.25);
+     const x=W*(.5+Math.cos(a)*r),y=H*(.55+Math.sin(a)*r*.63);
+     const c=run.reaction===3?paints[j%6+1]:tones[run.reaction];
+     if(run.reaction<=1)ball(x,y,2+j%7,c,'#fff8',1);
+     else label('✦',x,y,10+j%16,c);
+   }
+   ctx.restore();
+ }
+}
+
 function vessel(v){
  const x=W*run.x(v),n=v.drops.length,cap=run.capacity;
  const age=run.time-v.changed,burst=v.busy&&!reduced?Math.min(1,age/.35):0;
@@ -374,25 +558,7 @@ function vessel(v){
  const path=bottles[v.id%3];
  ctx.lineWidth=8;ctx.strokeStyle=ink;ctx.stroke(path);ctx.fillStyle=grad(10,92,'#93e4ffaa','#91ccff55','#7060cd88');ctx.fill(path);
  ctx.save();ctx.clip(path);
- if(n){
-   const blend=reduced?0:Math.max(0,1-age/.48);
-   const y=95-62*n/cap+blend*9,t=run.time*6;
-   const amp=reduced?0:2+blend*6;
-   ctx.beginPath();ctx.moveTo(-50,110);
-   for(let j=-50;j<=50;j+=2)ctx.lineTo(j,y+amp*Math.sin(j/14+t));
-   ctx.lineTo(50,110);ctx.closePath();
-   paint(grad(y,72,paints[v.color],paints[v.color],ink),'#ffffff96',2);
-   ctx.clip();
-   if(blend&&v.old>=0){
-     ctx.globalAlpha*=blend;
-     ctx.lineWidth=10*blend+2;ctx.strokeStyle=paints[v.old];
-     for(let k=0;k<3;k++){
-       ctx.beginPath();ctx.ellipse(0,y+8+13*k,43,6,Math.sin(t*2)*.24,0,Math.PI*2);ctx.stroke();
-     }
-     ctx.globalAlpha=1-burst*burst;
-   }
-   for(let j=0;j<7;j++)ball(25*Math.sin(j*12+t*.3),99-mod(run.time*17+13*j,99-y),2+j%3,'#fff8');
- }
+ if(n)liquid(v,age,n,cap);
  ctx.restore();ctx.save();ctx.clip(path);
  rect(-36,43,6,31,3,'#fff9');rect(29,60,4,23,2,'#fff6');ctx.restore();
  ctx.lineWidth=3.5;ctx.strokeStyle=rims[save.kit];ctx.stroke(path);
@@ -415,7 +581,15 @@ function vessel(v){
 }
 function mouse(m){
  const size=Math.min(jar*.92,W*.092);
- local(W*run.x(m),ground-size*.95+Math.sin(run.time*13)*2,size);
+ const laugh=run.laughUntil>run.time&&m.type!==3;
+ const airborne=run.reaction===4&&run.reactionUntil>run.time;
+ const panic=run.hot&&!run.active('cheese');
+ const jump=reduced?0:Math.abs(Math.sin(run.time*(panic?21:laugh?15:6)))*size*(panic?.26:laugh?.18:.025);
+ local(W*run.x(m),ground-size*.95-jump-(airborne?size*.42:0),size);
+ if(airborne){
+   ctx.beginPath();ctx.moveTo(-2,52);ctx.bezierCurveTo(-55,52,-41,94,-84,91);ctx.lineTo(-28,105);ctx.lineTo(10,65);ctx.closePath();paint('#fd3859',ink,3);
+ }
+ if(panic)label('!',0,-10,28,'#ffde40');
  if(run.active('cheese')){ctx.globalAlpha=.5;label('Z',19,-12,28,'#ffdf41')}
  const fur=['#fff5ff','#ffbf89','#9295b6','#8cffbd','#85caff','#ffd2f8'][m.type];
  ctx.lineWidth=4;ctx.strokeStyle='#ff84ae';ctx.beginPath();ctx.moveTo(-16,77);ctx.bezierCurveTo(-68,94,-57,46,-46,60);ctx.stroke();
@@ -432,10 +606,15 @@ function mouse(m){
  const blink=m.hit>run.time||mod(run.time+m.p,3)<.09;
  for(let a of [-1,1]){
    ball(7+a*13,43,11,m.type===5?'#ffbd10':'#4ce7ff',ink,4);
-   if(blink)rect(1+a*13,42,12,3,2,ink);
+   if(laugh){ctx.beginPath();ctx.arc(7+a*13,45,6,Math.PI,2*Math.PI);paint(null,ink,3)}
+   else if(blink)rect(1+a*13,42,12,3,2,ink);
+   else if(panic){ball(6+a*13,42,8,'#fff');ball(6+a*13,39,2.4,ink)}
    else{ball(9+a*13,44,5,ink);ball(11+a*13,41,2,'white')}
  }
  ball(10,57,5,'#fe6795',ink,1.8);
+ if(laugh){ctx.beginPath();ctx.arc(7,60,8,0,Math.PI);paint(ink);ball(6,65,3,'#ff88bd')}
+ else if(panic)ball(6,65,4,ink);
+ if(!reduced)for(const d of [-1,1])ball(d*24,laugh||panic?51+Math.sin(run.time*23)*10:74,6,fur,ink,2);
  label(['','»','!','+','ϟ','X'][m.type],0,80,23,'white');
  if(save.kit===1||m.type===5){
    ctx.beginPath();ctx.moveTo(-15,20);ctx.lineTo(-20,-8);ctx.lineTo(-7,1);ctx.lineTo(0,-12);ctx.lineTo(9,1);ctx.lineTo(20,-8);ctx.lineTo(17,20);ctx.closePath();paint('#ffe155',ink,3);
@@ -453,7 +632,7 @@ function conveyor(){
  }
 }
 function banner(msg){
- if(!run)return;
+ if(!run||run.reactionUntil>run.time)return;
  const b=$('banner');b.textContent=msg;b.className='';void b.offsetWidth;b.className='show';
  noticeUntil=run.time+1.14;
 }
@@ -463,27 +642,37 @@ function flush(){
    const burst=(msg,col,y=mouth)=>particles.push({x:e.x,y,at:run.time,msg,col});
    switch(e.type){
     case 'hit':
-     burst((e.perfect?'Perfect! ':'')+'+'+e.pts,paints[e.lane+1]);
+     burst((e.perfect?(e.mult>1?'×'+e.mult+' ':'Perfect! '):'')+'+'+e.pts,paints[e.lane+1]);
+     plop([236,325,395][e.lane],e.perfect);
+     if(e.perfect){buzz(12);react(1,.38)}
+     if(!reduced)ripples.push({x:e.x,at:run.time,col:paints[e.lane+1],lane:e.lane});
      note(musicRoots[run.world]*[2,2.5,3,4,5,6,8][(e.combo-1)%7],.29,.085,0,1.04);
-     if(e.perfect)note(1240,.19,.04,.06,1.3);
+     if(e.perfect)note(1240,.19,.027,.06,1.3);
      save.peak=Math.max(save.peak,e.combo);break;
-    case 'miss':burst('Miss','#ef95bf',ground);note(170,.15,.06,0,.4);break;
+    case 'miss':react(2,.52);run.laughUntil=run.time+.66;burst('Miss','#ef95bf',ground);note(170,.15,.06,0,.4);break;
     case 'notice':burst(e.msg,'#97fff5');note(720,.23,.09,0,1.4);break;
-    case 'error':burst(e.msg,'#ff5d71');note(290,.26,.13,0,.35,'triangle');note(1030,.12,.06,.02,.4);break;
+    case 'error':react(2,1.2);buzz([28,44,28]);run.laughUntil=run.time+.85;burst(e.msg,'#ff5d71');note(290,.26,.13,0,.35,'triangle');note(1030,.12,.06,.02,.4);break;
+    case 'chain':
+     save.bestChain=Math.max(save.bestChain,e.count);changed=true;
+     arcs.push({...e,at:run.time});react(3,.66);buzz([12,32,14]);
+     [1,1.25,1.5].forEach((ratio,i)=>note((280+Math.min(7,e.count)*38)*ratio,.27,.055,.047*i,1.01,'triangle'));
+     break;
+    case 'discovery':
+     run.firstFind=!save.discoveries[e.id];save.discoveries[e.id]=true;
+     if(e.id===3)save.prism=true;
+     if(e.guided)run.revealed=e.id;
+     changed=true;bookCount();react(3,2.3);buzz([18,35,18,40,36]);
+     $('banner').textContent='';
+     [262,330,392,523,659,784,1047].forEach((f,i)=>note(f,.5,.08,i*.065));
+     break;
     case 'complete':
+     if(!run.hot)react(1,.6);
      burst(names[e.c]+'!',paints[e.c],mouth+jar*.48);
      recipe(e.c,run.mode==='free'?run.capacity:recipes[e.c].length).forEach((c,j)=>note([0,392,494,587][c],.38,.064,.045*j,1,c===1?'triangle':'sine'));
      save.mixes++;save.found[e.c]=true;changed=true;
-     if(run.mode==='free'){
-       run.sequence=((run.sequence||'')+String.fromCharCode(65+e.c)).slice(-3);
-       if(run.sequence==='GEF'){
-         save.prism=true;run.fever=run.time+8;banner('Secret · Prism burst!');
-         [262,330,392,523,659,784,1047].forEach((f,i)=>note(f,.5,.1,i*.065));
-       }
-     }
      if(kits.some(k=>k[2]===save.mixes))banner('New style unlocked!');
      break;
-    case 'fever':save.fevers++;changed=true;banner('CHEMICAL FEVER!');[392,494,587,784,988].forEach((f,i)=>note(f,.35,.095,i*.055));break;
+    case 'fever':react(3,1.6);buzz([15,40,35]);save.fevers++;changed=true;banner('CHEMICAL FEVER!');[392,494,587,784,988].forEach((f,i)=>note(f,.35,.095,i*.055));break;
     case 'wave':banner(run.boss?'Final round!':'Wave '+run.wave);break;
     case 'reverse':banner('Reverse!');note(250,.3,.06,0,2);break;
     case 'power':banner(powers[e.key][0]);note(660,.33,.09,0,1.75);break;
@@ -515,18 +704,29 @@ function frame(t){
      const x=lanes[s.lane];
      const target=s.v||s.mouse;
      const end=target?run.x(target,s.at-run.time):x;
-     local((x+(end-x)*u*u)*W,nozzle+(mouth-nozzle)*u*(.5+.5*u),Math.max(33,S*.38));
+     const dx=(end-x)*W,dy=mouth-nozzle;
+     if(!reduced){
+       for(let j=1;j<=3;j++){
+         const v=Math.max(0,u-j*.077);
+         ball(x*W+dx*v*v,nozzle+dy*v*(.5+.5*v),Math.max(2,S*.038)*(1-j*.2),paints[s.lane+1]+'97');
+       }
+     }
+     local(x*W+dx*u*u,nozzle+dy*u*(.5+.5*u),Math.max(33,S*.38));
+     ctx.rotate(-Math.atan2(2*dx*u,dy*(.5+u)));
+     if(!reduced)ctx.scale(1.08-u*.22,.83+u*.38);
      ctx.beginPath();ctx.moveTo(0,-39);ctx.bezierCurveTo(-78,56,78,56,0,-39);paint(paints[s.lane+1],ice,4);
      ball(-10,3,6,'#fffb');ctx.restore();
    }
+   reactions();
    particles=particles.filter(p=>run.time-p.at<.72);
    for(const p of particles){
      const u=(run.time-p.at)/.72,x=Math.max(45,Math.min(W-45,p.x*W));
      ctx.globalAlpha=1-u*u;
-     if(!reduced)for(let j=0;j<13;j++)ball(x+Math.sin(j*24)*70*u,p.y-150*u*(.5+.55*Math.cos(j*11))+120*u*u,5*(1-u),p.col,'#fffa',1);
+     if(!reduced)for(let j=0;j<6;j++)ball(x+Math.sin(j*24)*70*u,p.y-150*u*(.5+.55*Math.cos(j*11))+120*u*u,5*(1-u),p.col,'#fffa',1);
      label(p.msg,x,p.y-28-(reduced?0:49*u),Math.max(16,Math.min(29,W*.037)),p.col==='#ff5d71'?'#ff97a8':'#fff9b8');
      ctx.globalAlpha=1;
    }
+   if(run.revealed!=null&&run.time>=run.reactionUntil)showExperiment();
    if(run.reason){
      if(!finishAt){finishAt=t+420;run.shots=[]}
      if(t>=finishAt){finishAt=0;result()}

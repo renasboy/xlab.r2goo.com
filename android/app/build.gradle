@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' version '8.7.3' }
 android {
-    namespace 'com.renasboy.xlab.chaos'
+    namespace 'com.renasboy.xlab.chaos.pip'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.renasboy.xlab.chaos'
+        applicationId 'com.renasboy.xlab.chaos.pip'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '2.1'
+        versionCode 3
+        versionName '2.2'
     }
     sourceSets { main { assets.srcDirs = ['../../dist'] } }
 }

@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import padding,rsa
 from cryptography.x509.oid import NameOID
 root=Path('dist')
-package='com.renasboy.xlab.chaos'
+package='com.renasboy.xlab.chaos.pip'
 activity=package+'.MainActivity'
 def I(*v):return pack('<'+'I'*len(v),*v)
 def H(*v):return pack('<'+'H'*len(v),*v)
@@ -44,9 +44,9 @@ def manifest():
         return node(0x102,name+H(20,20,len(al),0,0,0)+b''.join(al))+children+node(0x103,name)
     intent=tag('intent-filter',{},tag('action',{'name':'android.intent.action.MAIN'})+tag('category',{'name':'android.intent.category.LAUNCHER'}))
     act=tag('activity',dict(name=activity,exported=(18,NO),configChanges=(17,0xca0)),intent)
-    app=tag('application',dict(theme=(1,0x01030007),label='X-Lab Chaos',icon=(1,0x7f010000),allowBackup=(18,0),hardwareAccelerated=(18,NO)),act)
+    app=tag('application',dict(theme=(1,0x01030007),label='X-Lab Pip',icon=(1,0x7f010000),allowBackup=(18,0),hardwareAccelerated=(18,NO)),act)
     sdk=tag('uses-sdk',dict(minSdkVersion=(16,26),targetSdkVersion=(16,34)))
-    doc=tag('manifest',dict(package=package,versionCode=(16,2),versionName='2.1'),sdk+app)
+    doc=tag('manifest',dict(package=package,versionCode=(16,3),versionName='2.2'),sdk+tag('uses-permission',dict(name='android.permission.VIBRATE'))+app)
     start=I(ix('android'),ns)
     return chunk(3,b'',strings(pool)+chunk(0x180,b'',I(*attrs.values()))+node(0x100,start)+doc+node(0x101,start))
 def resources():
@@ -130,7 +130,7 @@ def unsigned():
 def sign(blob):
     # Standard APK Signature Scheme v2, one ephemeral test signer, API 26+.
     key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
-    name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'X-Lab Chaos Test')])
+    name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,'X-Lab Pip Test')])
     now=datetime.datetime.now(datetime.timezone.utc)
     cert=(x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
         .serial_number(x509.random_serial_number()).not_valid_before(now-datetime.timedelta(days=365))
@@ -139,9 +139,9 @@ def sign(blob):
     public=key.public_key().public_bytes(der,serialization.PublicFormat.SubjectPublicKeyInfo)
     offset=unpack_from('<I',blob,len(blob)-6)[0]
     sections=blob[:offset],blob[offset:-22],blob[-22:]
-    assert max(map(len,sections))<1048576
-    cs=b''.join(sha256(b'\xa5'+lp(z)).digest() for z in sections)
-    digest=sha256(b'\x5a'+I(3)+cs).digest()
+    pieces=[part[n:n+1048576] for part in sections for n in range(0,len(part),1048576)]
+    cs=b''.join(sha256(b'\xa5'+lp(z)).digest() for z in pieces)
+    digest=sha256(b'\x5a'+I(len(pieces))+cs).digest()
     alg=I(0x103)
     payload=lp(lp(alg+lp(digest)))+lp(lp(cert.public_bytes(der)))+lp(b'')
     sig=key.sign(payload,padding.PKCS1v15(),hashes.SHA256())
@@ -152,4 +152,4 @@ def sign(blob):
     block=size+pair+size+b'APK Sig Block 42'
     return sections[0]+block+sections[1]+sections[2][:16]+I(offset+len(block))+H(0)
 if __name__=='__main__':
-    Path('XLab-Chemical-Chaos.apk').write_bytes(sign(unsigned()))
+    Path('XLab-Chemical-Chaos-2.2.apk').write_bytes(sign(unsigned()))

@@ -8,7 +8,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 import sys
-apk=Path('XLab-Chemical-Chaos.apk')
+apk=Path('XLab-Chemical-Chaos-2.2.apk')
 dist=Path(sys.argv[1] if len(sys.argv)>1 else 'dist')
 data=apk.read_bytes()
 def u(b,o=0): return unpack('<I',b,o)[0]
@@ -72,7 +72,7 @@ assert pr==sorted(set(pr))
 methods=[(c,n,p) for c,p,n in table(88,'<HHI')]
 assert methods==sorted(set(methods))
 [c]=table(96,'<8I')
-assert types[c[0]]=='Lcom/renasboy/xlab/chaos/MainActivity;' and types[c[2]]=='Landroid/app/Activity;'
+assert types[c[0]]=='Lcom/renasboy/xlab/chaos/pip/MainActivity;' and types[c[2]]=='Landroid/app/Activity;'
 pos=c[6]
 def take():
     global pos

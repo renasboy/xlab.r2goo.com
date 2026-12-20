@@ -8,7 +8,10 @@
 </head><body>
 <main id="app">
 <section id="home">
-<button id="collection" class="round" aria-label="Collection and rewards"><i data-icon="trophy"></i></button><div id="art"></div><div id="magic"></div>
+<button id="collection" class="round" aria-label="Collection and rewards"><i data-icon="trophy"></i></button><button id="secrets" aria-label="Secret Experiment Book">
+<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 10Q6 5 12 5H38L43 36L40 42H10Q5 42 5 37Z" fill="#792c44" stroke="#35153b" stroke-width="3"/><path d="M10 31H39L40 39H10Q4 35 10 31" fill="#fff1b7"/><path d="M5 33V10Q5 5 11 5H39V32H10Q6 32 5 35Z" fill="#ef5c46" stroke="#581740" stroke-width="2.5"/><path d="M10 7V31M35 6V31" stroke="#ffb434" stroke-width="3"/><path fill="#fff394" d="M23 9L26 16L33 19L26 21L23 29L20 21L13 19L20 16Z"/><path d="M27 35H34V46L30 42L27 46Z" fill="#1af1d5"/></svg>
+<span>Experiments</span><b id="foundCount"></b></button>
+<div id="art"></div><div id="magic"></div>
 <div class="menu">
 <img src="logo.webp" class="logo" alt="X-Lab Colors" draggable="false">
 <div class="ribbon">Chemical Chaos</div>
@@ -21,13 +24,14 @@
 </section>
 <section id="game" hidden>
 <div id="scenery"></div><canvas id="board" aria-label="Moving lab flasks. Tap a dispenser as a flask approaches its dotted line."></canvas>
-<div id="stats"><b id="levelNo"></b><span id="score"></span><span id="life"></span></div>
+<div id="stats"><div id="pip" class="sticker" role="img" aria-label="Professor Pip"></div><div><b id="levelNo"></b><span id="score"></span><span id="life"></span></div></div>
 <div id="targets" aria-live="polite"></div>
 <div id="hint"></div>
+<div id="newFind" hidden aria-live="polite"><div class="sticker" id="mutation"></div><div><small id="foundTitle"></small><b id="findName"></b></div></div>
 <div id="dispensers"></div>
 <div id="dock">
 <button id="power"><i data-icon="bolt"></i><span id="powerNum">Power</span></button>
-<div id="meter"><div id="feverText"></div><div id="track"><div id="charge"></div></div></div>
+<div id="meter"><div id="chainMeter" hidden><span id="chainText"></span><span id="chainBar"></span></div><div id="feverText"></div><div id="track"><div id="charge"></div></div></div>
 <button id="turbo"><i data-icon="fast"></i>Hold</button>
 </div>
 <div id="banner" aria-live="polite"></div>

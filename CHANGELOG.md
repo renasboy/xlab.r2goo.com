@@ -4,6 +4,13 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.2 — Chemical Chaos
+
+- Introduced Professor Pip’s reactions and the **Secret Experiment Book**. Discover Jellybean, Glow Juice, Pocket Galaxy, Prism Burst and Captain Pip through play or guided Free Lab recipes.
+- Added chain bonuses for completing flasks by hand within 2.4 seconds of one another. Successive perfect catches raise the multiplier before Fever begins.
+- Kept the conveyor moving between ordinary Adventure levels. Auto-advance carries streaks, power charges and active bonuses forward and can be turned off in Pause.
+- Added liquid motion that responds to catches and belt reversals, more expressive mice, optional vibration and reduced-motion behavior.
+
 ## v2.1 — Chemical Chaos
 
 - Reworked conveyor pacing around six evenly spaced flasks. Completed flasks cycle out, and unusable partial mixtures rinse offscreen. Hold fast-forward to bring the next opportunity into reach.

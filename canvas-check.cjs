@@ -11,11 +11,19 @@ for(const f of ['engine.js','main.js'])run(fs.readFileSync('dist/'+f,'utf8'));
 const bg=await loadImage('dist/lab.webp');
 for(const [w,h] of [[568,320],[667,375],[1280,720],[390,844],[844,390],[320,568],[768,1024],[1024,768],[360,740],[1920,1080]]){
  Object.assign(env,{innerWidth:w,innerHeight:h});
- run('start(20);fire(0);run.step(.15);frame(10)');
+ run('start(20);run.time=1;run.offset=.08;run.step(.01);run.land({lane:1,v:run.vessels[3]});run.land({lane:2,v:run.vessels[3]});run.finish(4,.18);run.finish(5,.64);flush();run.step(.17);frame(10)');
  if(!run('mouth>nozzle'))throw Error('Overlap @'+w);
  let c=createCanvas(w,h),ctx=c.getContext('2d');const z=Math.max(w/bg.width,h/bg.height);ctx.drawImage(bg,(w-z*bg.width)/2,(h-z*bg.height)/2,z*bg.width,z*bg.height);ctx.drawImage(board,0,0);
  fs.writeFileSync('qa-'+w+'.png',c.toBuffer('image/png'));
- run(`pause();guide();home();worldMap();choose(0);collection();collection('styles');collection('badges');showModes();
+ run(`pause();guide();home();notebook();
+  for(let id=0;id<5;id++){
+   entry(id);tryExperiment(id);if(run.challenge!==id)throw Error('Quest');
+   for(const c of experiments[id].sequence)run.finish(c,.5);
+   flush();if(!save.discoveries[id])throw Error('Save');frame(250);run.step(2.5);frame(500);
+   if(dialog!=='entry')throw Error('Guided reveal');
+   home();
+  }
+  worldMap();choose(0);collection();collection('styles');collection('badges');showModes();
   for(const mode of Object.keys(modes)){
    start(1,mode);powerMenu();dismiss();frame(100);frame(145);
    if(mode==="free"){

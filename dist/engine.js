@@ -94,6 +94,21 @@ function fits(drops,color,capacity){
  }
  return true;
 }
+// Each sequence refers to completed colors, one flask per step.
+const experiments=[
+ {name:'Jellybean',sequence:[4,4],note:'Two green flasks and a little patience. It likes to bounce.'},
+ {name:'Glow juice',sequence:[7,7],note:'Two lime flasks. The first lit the bench. The second lit the whole lab.'},
+ {name:'Pocket galaxy',sequence:[10,0],note:'Indigo, then black. I counted six tiny planets before the cork popped.'},
+ {name:'Prism burst',sequence:[6,4,5],note:'Orange, green and violet. A full spectrum starts eight seconds of Fever.'},
+ {name:'Captain Pip',sequence:[1,2,3],note:'Red, yellow and blue. I finally learned how to fly!'}
+];
+const chainWindow=2.4;
+function progress(id,history){
+ const target=experiments[id].sequence;
+ for(let n=Math.min(history.length,target.length);n>0;n--)
+   if(target.slice(0,n).every((c,j)=>history[history.length-n+j]===c))return n;
+ return 0;
+}
 class Run{
  constructor(level=1,mode='adventure',slow=false,day=new Date().toISOString().slice(0,10)){
    this.mode=mode;this.day=day;this.slow=slow;this.time=0;this.offset=.135;
@@ -102,6 +117,8 @@ class Run{
    this.training=['zen','free'].includes(mode);
    this.infinite=['arcade','rush','zen'].includes(mode);
    this.boss=mode==='adventure'&&this.level%10===0;
+   this.history=[];this.challenge=-1;this.chain=0;this.maxChain=0;this.lastMix=-10;this.lastX=0;
+   this.tilt=0;this.tiltRate=0;this.lastSpeed=null;this.reactionUntil=0;
    this.wave=1;this.completed=0;this.lives=3;this.score=0;this.combo=0;this.peak=0;this.perfect=0;
    this.fever=0;this.feverCount=0;this.charge=1;this.chargeProgress=0;
    this.errors=0;this.misses=0;this.reason='';this.reversed=false;
@@ -143,7 +160,7 @@ class Run{
    this.signal('order');
  }
  reset(v){
-   v.drops=[];v.color=-1;v.busy=0;v.changed=-5;v.pending=[];
+   v.drops=[];v.prevFill=0;v.impulse=0;v.old=-1;v.color=-1;v.busy=0;v.changed=-5;v.pending=[];
    v.ice=this.world===2&&v.id%3===0&&!this.training;
    v.leaf=this.world===1&&v.id%3===1;
  }
@@ -172,7 +189,8 @@ class Run{
    if(mouse&&!magnet&&(!nearest||dist(nearest)>.054))return {mouse};
    if(!nearest||dist(nearest)>(magnet?.142:this.hot?.095:.066))return {};
    const drops=[...nearest.drops,...nearest.pending,i+1];
-   const useful=this.mode==='free'||nearest.ice||this.targets.some((c,j)=>!this.done[j]&&fits(drops,c,this.capacity));
+   const quest=this.challenge>=0?experiments[this.challenge].sequence:null;
+   const useful=quest?fits(drops,quest[progress(this.challenge,this.history)],this.capacity):this.mode==='free'||nearest.ice||this.targets.some((c,j)=>!this.done[j]&&fits(drops,c,this.capacity));
    return {v:nearest,perfect:dist(nearest)<.046,useful};
  }
  fire(i){
@@ -183,7 +201,7 @@ class Run{
    this.shots.push(shot);this.shots.sort((a,b)=>a.at-b.at);return true;
  }
  lose(msg,x){
-   this.combo=0;this.perfect=0;this.errors++;
+   this.combo=0;this.perfect=0;this.chain=0;this.errors++;
    if(!this.training&&this.mode!=='rush')this.lives--;
    this.signal('error',{msg,x});
    if(this.lives===0)this.reason='lost';
@@ -208,7 +226,8 @@ class Run{
  }
  reward(shot,v){
    this.combo++;this.peak=Math.max(this.peak,this.combo);
-   const pts=(shot.perfect?100:60)*(this.hot?2:1)+Math.min(this.combo-1,8)*(this.hot?20:10);
+   const mult=shot.perfect?1+Math.min(this.perfect,4)*.25:1;
+   const pts=((shot.perfect?100:60)*mult+Math.min(this.combo-1,8)*10)*(this.hot?2:1);
    this.score+=pts;
    if(++this.chargeProgress>=4){this.chargeProgress=0;this.charge=Math.min(3,this.charge+1)}
    if(!this.hot){
@@ -217,9 +236,9 @@ class Run{
        this.fever=this.time+8;this.perfect=0;this.feverCount++;this.lives=Math.min(3,this.lives+1);this.signal('fever');
      }
    }
-   this.signal('hit',{x:this.x(v),pts,perfect:shot.perfect,lane:shot.lane,combo:this.combo});
+   this.signal('hit',{x:this.x(v),pts,mult,perfect:shot.perfect,lane:shot.lane,combo:this.combo});
  }
- finish(c,x){
+ finish(c,x,manual=true){
    if(this.mode!=='free'){
      const idx=this.targets.findIndex((color,j)=>!this.done[j]&&color===c);
      if(idx<0){this.lose('Wrong mix',x);return}
@@ -227,6 +246,24 @@ class Run{
    }
    this.completed++;this.score+=this.hot?400:200;
    this.signal('complete',{x,c});
+   if(manual){
+     this.chain=this.chain>0&&this.time-this.lastMix<=chainWindow?this.chain+1:1;
+     this.maxChain=Math.max(this.maxChain,this.chain);
+     if(this.chain>1){
+       const bonus=50*Math.min(this.chain-1,5)*(this.hot?2:1);
+       this.score+=bonus;
+       this.signal('chain',{from:this.lastX,x,c,count:this.chain,bonus});
+     }
+     this.lastX=x;this.lastMix=this.time;
+     this.history=[...this.history,c].slice(-3);
+     experiments.forEach(({sequence},id)=>{
+       if(progress(id,this.history)!==sequence.length)return;
+       this.signal('discovery',{id,x,guided:this.challenge===id});
+       this.reactionUntil=this.time+2.35;this.reaction=id;
+       if(id===3)this.fever=this.time+8;
+       if(this.challenge===id){this.challenge=-1;this.shots=[];this.vessels.forEach(v=>v.pending=[])}
+     });
+   }
    if(this.mode!=='free'&&this.done.every(Boolean)){
      if(this.infinite||(this.boss&&this.wave===1)){
        this.wave++;this.order();this.signal('wave');
@@ -239,7 +276,8 @@ class Run{
    if(!v){this.combo=this.perfect=0;this.misses++;this.signal('miss',{x:lanes[lane]});return}
    v.pending.shift();
    if(v.ice){v.ice=false;this.signal('notice',{x:this.x(v),msg:'Thawed!'});return}
-   v.changed=this.time;v.old=v.color;v.drops.push(lane+1);
+   v.changed=this.time;v.old=v.color;v.prevFill=v.drops.length;
+   v.impulse=Math.max(-1,Math.min(1,(lanes[lane]-this.x(v))/.064));v.drops.push(lane+1);
    const matches=this.targets.filter((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity));
    if(v.leaf&&!v.pending.length&&v.drops.length<this.capacity&&matches.length&&matches.every(c=>fits([...v.drops,lane+1],c,this.capacity))){
      v.drops.push(lane+1);v.leaf=false;
@@ -259,7 +297,7 @@ class Run{
    if(!this.charge||!powers[key]||this.reason)return false;
    if(key==='rainbow'&&this.mode==='free')return false;
    this.charge--;
-   if(key==='rainbow')this.finish(this.targets[this.done.indexOf(false)],.5);
+   if(key==='rainbow')this.finish(this.targets[this.done.indexOf(false)],.5,false);
    else if(key==='clean'){this.shots=[];this.vessels.forEach(v=>this.reset(v))}
    else this.effects[key]=this.time+({freeze:5,magnet:8,turbo:6,cheese:10})[key];
    this.signal('power',{key});return true;
@@ -267,7 +305,17 @@ class Run{
  step(dt){
    if(this.reason)return;
    const elapsed=this.mode==='rush'?Math.min(this.rushLeft,dt):dt;
-   this.offset=mod(this.offset+elapsed*this.speed,1.2);this.time+=elapsed;
+   const speed=this.speed;
+   // Damped slosh driven by speed changes. Substeps keep large frame gaps stable.
+   this.tiltRate+=Math.max(-.5,Math.min(.5,speed-(this.lastSpeed??speed)))*185;
+   this.lastSpeed=speed;
+   for(let remaining=Math.min(.5,elapsed);remaining>0;remaining-=1/100){
+     const dt=Math.min(.01,remaining);
+     this.tiltRate-=dt*(132*this.tilt+8*this.tiltRate);
+     this.tilt+=dt*this.tiltRate;
+   }
+   this.offset=mod(this.offset+elapsed*speed,1.2);this.time+=elapsed;
+   if(this.time-this.lastMix>chainWindow)this.chain=0;
    if((this.world===3||(this.level===50&&this.boss))&&this.time>=this.flipAt)this.flip();
    for(const v of this.vessels){
      if(v.busy&&v.busy<=this.time)this.reset(v);
@@ -279,4 +327,4 @@ class Run{
    if(this.mode==='rush'&&this.time>=60)this.reason='time';
  }
 }
-if(typeof module!=='undefined')module.exports={Run,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel};
+if(typeof module!=='undefined')module.exports={Run,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};
