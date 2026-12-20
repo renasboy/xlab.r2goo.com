@@ -1,31 +1,57 @@
-# X-Lab Colors 2.0
+# X-Lab Colors · Chemical Chaos
 
-A new edition of [renasboy/xLab](https://github.com/renasboy/xLab). The campaign retains all 50 puzzles and the original red, yellow, blue color wheel. The web game and the Android app use the same local game files.
+The second playable revision, based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
 
-## Play
+## Playing
 
-Tap a dispenser when its guide turns bright. A lit guide predicts a catch after the drop travels to the belt. The colored dots under a target give the recipe. A flask can take the same ingredients in any order. Fill each target in a different flask. Completed flasks lock. A mouse ends the attempt. The last puzzle calls for three separate black flasks with one drop of every color in each.
+Press Play to continue Adventure. Labs opens the map. Modes opens all six games. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
 
-Use 1, 2 and 3 for red, yellow and blue. Left, up/down and right also work. P pauses. The pause menu has sound effects, music and slow belt controls. A catch starts at 100 points, then adds 25 per consecutive catch up to 200 per catch. Misses break the streak. Zero misses earns three stars, one to three earns two and more earns one. Best individual level scores are added to form the best total. Progress is local to each browser or app installation, subject to storage availability.
+Tap a red, yellow or blue dispenser. A bright line means the drop fits a recipe. A gold ring marks perfect timing. The dots beneath each target are the ingredients for one flask, in any order. When there is only one possible next color, look for it over the flask. Hold the blue fast-forward button to speed the belt up. Pause for a slow belt, auto advance, sound and music settings.
 
-## Design and migration
+On desktop use 1, 2 and 3, or left, up/down and right. Space accelerates, E opens powers, P pauses. Controls also accept touch and mouse input.
 
-The original 1136 × 640 Phaser canvas used separate states, baked text and bitmap masks, a per-drop analytics call and music loops in multiple audio formats. The new game separates the deterministic puzzle model in engine.js from the responsive canvas, touch controls and synthesized Web Audio in main.js. HTML buttons and text scale independently. The art, animated lab equipment, mouse illustrations, sounds and interface were made for this edition. The game has no network calls, tracking or runtime dependencies.
+| Mode | Goal |
+| --- | --- |
+| Adventure | 50 experiments. Ten per world with a two-round boss at the end of each. Auto advance carries streaks, power charges and active bonuses through normal level transitions. |
+| Arcade | Survive increasingly fast orders with three hearts. |
+| Rush | Maximize points in 60 seconds of unpaused play. |
+| Zen | Mix without losing lives or racing a clock. |
+| Daily challenge | Complete the shared three-color puzzle for the current UTC day. Scores are local. |
+| Free Lab | Tap the flask size to cycle between one, two and three drops. Discover 13 colors. The badges page hints at a secret reaction. |
 
-The level rows follow the original js/Level.js, including target order, maximum fill, per-color supply and speed tiers. Timing, starting positions and hit areas have been tuned for taps. The new model matches ingredients to the original js/ColorWheel.js rules for the campaign. It tests all remaining target-to-flask assignments against shared supply and in-flight drops. This handles the duplicate-color case noted in js/Game.js. Streaks and saved scores address the original TODO list.
+## Pacing and scoring
 
-## Web and tests
+The original belt spaced three flasks unevenly. This edition uses six evenly spaced flasks on a wrapping belt. A new flask reaches each dispenser about every 1.12 seconds at the opening speed. Completed mixtures pop, empty flasks take their place, and unusable partial mixes rinse offscreen. Aim is evaluated at release and accounts for fall time. An accepted drop follows its flask even if a speed change occurs during flight.
 
-Serve the contents of dist/ at any static site root or subdirectory. For local testing, run `python3 -m http.server 8080 --directory dist`. Use a current browser with JavaScript enabled. Run `node tests.cjs` with Node 18 or newer. This simulates timed inputs through every level in both modes and checks the loss conditions. The Lilita One font is bundled with its SIL Open Font License in dist/OFL.txt.
+A useful catch starts at 60 points, or 100 for perfect timing. Consecutive catches add up to 80 extra points. Completing a target earns 200. Five perfect catches activate eight seconds of double scoring, wider catch windows, faster dispensing and increased throughput. Fever restores a heart. Each fourth useful catch earns one power charge, up to three. Every mode has unlimited drops. A miss breaks a streak. A wrong finished mix or a normal mouse collision costs a heart in Adventure, Arcade and Daily. A perfect run earns three stars, fewer than two errors and at most three misses earn two, and other wins earn one.
 
-## Android
+Power choices include Time Freeze, Rainbow Drop, Magnet, Cleaner, Cheese and Turbo. Free Lab has no orders and therefore no Rainbow Drop. Mouse cosmetics, dispensers, flasks and matching lab decorations unlock as sets at 5, 15 and 35 mixes.
 
-Open android/ in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. The project uses Android Gradle Plugin 8.7.3. A system Gradle installation can run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ directly as its asset directory. Use a current Android System WebView. The package is com.renasboy.xlab with min SDK 26 and target SDK 34. No Android permissions are requested.
+| Level | New character or mechanic |
+| --- | --- |
+| 5 | Rookie rides the belt. |
+| 9 | Speedy darts between flasks. |
+| 11 | Botanical Lab doubles specific drops when the bonus keeps all current matching recipes possible. |
+| 15 | Thief takes a drop from an unfinished flask. |
+| 20 | The green Scientist restores a heart and can clear a spoiled flask. |
+| 21 | Some Cryo Lab flasks need an extra drop to thaw. |
+| 30 | Robo reverses the conveyor on contact. |
+| 31 | Tesla Lab reverses direction on a timer. |
+| 41 | Space Lab varies drop flight time. |
+| 50 | Professor X joins a two-round finale with shifting gravity, reversals and three separate black flasks. |
 
-The supplied APK is an offline test build. Because this build environment had no Android SDK, it was packaged with a small single-activity assembler equivalent to the supplied Java and manifest, and signed with a disposable test key. The Android Studio project is the maintainable build path. A build signed with a different key requires removing the test app first, which clears its local scores. Use your own release key before distribution. The test key is not included.
+## Project and checks
 
-To verify the supplied APK, put it alongside this README and run `python3 verify.py` with the cryptography package installed. This checks package integrity, signature, asset equality, and selected DEX structure. It does not replace Android installation testing.
+The game uses Canvas 2D for motion and glassware, HTML for the controls, and Web Audio for pitched effects and world-specific music. No analytics, runtime libraries or remote assets are required. Lilita One is included under the SIL Open Font License in dist/OFL.txt.
 
-## Checks still needed
+Serve the contents of dist/ at any static site root or subdirectory. A local command is `python3 -m http.server 8080 --directory dist`. Use a current browser with JavaScript enabled. Run `python3 bundle.py` for the one-file offline edition. Some browsers restrict saved data on local files.
 
-Try portrait and landscape in mobile Safari and Chrome, check sound after switching apps and test rotation with a drop in flight. Install on an Android device, check offline launch, hardware Back and saved level progress after relaunch. Check the target API and distribution requirements before a store release. No changes were made to the original repository or domain.
+Run `node tests.cjs` with Node 18 or newer. Tests exercise timed input through all 50 levels at both belt speeds, endless waves, daily puzzles, power effects, Fever, lives, the Rush deadline, mouse behavior and duplicate recipes. For optional headless canvas checks install @napi-rs/canvas and run `node canvas-check.cjs`. Its mock DOM checks script transitions and canvas drawing at ten sizes. It does not render the HTML overlay or test real browser input.
+
+## Android build
+
+Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.chaos is separate from the previous test build. Minimum SDK 26, target 34. No Android permissions are requested.
+
+The supplied APK is a test build. No Android SDK was available in the build environment. The included test_apk.py packs equivalent WebView bytecode, resources and a manifest for this single activity. It uses Python 3 and cryptography, and creates a fresh disposable signing key each time. It assumes the package sections are under one MiB each. For changes to native code and for releases use the Android Studio project and your own persistent signing key. An APK signed with a different key cannot update this test installation in place. Removing an installation loses its local scores.
+
+To check the supplied APK place it alongside this README and run `python3 verify.py` with cryptography installed. This verifies the v2 signature, content hashes, DEX structure and equality of the bundled web files. Before release, test real installation, offline launch, rotation during a mix, backgrounding, audio recovery and saved progress on device. Check current distribution requirements and target API before store submission.

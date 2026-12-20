@@ -4,6 +4,15 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.1 — Chemical Chaos
+
+- Reworked conveyor pacing around six evenly spaced flasks. Completed flasks cycle out, and unusable partial mixtures rinse offscreen. Hold fast-forward to bring the next opportunity into reach.
+- Added useful-catch guides, perfect timing cues, combos and Fever. Five perfect catches trigger eight seconds of double scoring.
+- Expanded the challenge across Little, Botanical, Cryo, Tesla and Space labs, with double drops, ice, reversals, changing gravity and two-round boss levels.
+- Brought Rookie onto the belt at level 5 and Speedy at level 9. Later levels introduce the Thief, Scientist and Robo mice.
+- Expanded play beyond Adventure with Arcade, 60-second Rush, Zen, Daily Challenge and Free Lab.
+- Added powers, collectible colors, cosmetic sets, badges and local best scores.
+
 ## v2.0 — X-Lab Colors
 
 - Rebuilt the browser game around the original 50 puzzles and red, yellow and blue mixing rules.

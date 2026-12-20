@@ -68,77 +68,215 @@ function recipe(c,cap){
   const v=recipes[c].split('').map(Number);
   return Array.from({length:cap},(_,i)=>v[i%v.length]).sort();
 }
-const lanes=[.21,.5,.79];
-class Run {
-  constructor(level, slow=false) {
-    this.level=level;
-    const [cap,supply,speed,fall,targets,mice]=levels[level-1];
-    this.capacity=cap;
-    this.stock=[supply,supply,supply];
-    this.speed=(speed/1136)*(slow?.65:1);
-    this.delay=(165/fall);
-    this.targets=targets;
-    this.mice=mice===4?[.14,.42,.71,.86]:mice?[.14,.71]:[];
-    this.vessels=[0,.29,.58].map((p,id)=>({p,id,drops:[],color:-1}));
-    this.shots=[];this.time=0;this.next=[0,0,0];this.offset=0;
-    this.score=0;this.misses=0;this.combo=0;this.done=[];this.reason='';
-  }
-  x(p,dt=0){return (p+this.offset+dt*this.speed)%1.2-.1}
-  aim(lane,dt=this.delay){
-    const dist=p=>Math.abs(this.x(p,dt)-lanes[lane]);
-    const v=this.vessels.find(v=>dist(v.p)<.052 && v.drops.length<this.capacity);
-    return v|| (this.mice.some(p=>dist(p)<.05)?'mouse':null);
-  }
-  fire(i){
-    if(this.reason||!this.stock[i]||this.time<this.next[i])return false;
-    this.stock[i]--;this.next[i]=this.time+.16;
-    this.shots.push({lane:i,at:this.time+this.delay});
-    return true;
-  }
-  step(dt,notify=()=>{}){
-    if(this.reason)return;
-    this.time+=dt;
-    this.offset=((this.origin||0)+this.time*this.speed+1.2)%1.2;
-    while(this.shots.length&&this.shots[0].at<=this.time){
-      const {lane,at}=this.shots.shift();
-      const v=this.aim(lane,at-this.time);
-      if(v==='mouse'){this.reason='mouse';return}
-      if(v){
-        v.drops.push(lane+1);v.color=mix(v.drops);
-        this.combo++;const points=100+25*Math.min(4,this.combo-1);
-        this.score+=points;
-        notify(lane,points,v);
-      }else{this.combo=0;this.misses++;notify(lane,0)}
-      this.check();
-      if(this.reason)return;
-    }
-  }
-  check(){
-    const open=this.vessels.filter(v=>v.drops.length<this.capacity);
-    const full=this.vessels.filter(v=>v.drops.length===this.capacity);
-    this.done=this.targets.map(c=>{
-      const i=full.findIndex(v=>v.color===c);
-      return i<0?false:!!full.splice(i,1).length;
-    });
-    const needs=this.targets.filter((_,i)=>!this.done[i]).map(c=>recipe(c,this.capacity));
-    if(!needs.length){this.reason='win';return}
-    const left=this.stock.map((n,i)=>n+this.shots.filter(s=>s.lane===i).length);
-    // Each outstanding recipe needs a different flask and shares the same supply.
-    const feasible=(idx,options,stock)=>{
-      if(idx===needs.length)return true;
-      return options.some(v=>{
-        const remaining=needs[idx].slice(),s=stock.slice();
-        for(const d of v.drops){
-          const k=remaining.indexOf(d);
-          if(k<0)return false;
-          remaining.splice(k,1);
-        }
-        for(const d of remaining)if(--s[d-1]<0)return false;
-        return feasible(idx+1,options.filter(o=>o!==v),s);
-      });
-    };
-    if(!feasible(0,open,left))
-      this.reason=feasible(0,open,[99,99,99])?'empty':'mix';
-  }
+const lanes=[.18,.5,.82];
+const labs=['Little Lab','Botanical Lab','Cryo Lab','Tesla Lab','Space Lab'];
+const mouseNames=['Rookie','Speedy','Thief','Scientist','Robo','Professor X'];
+const modes={adventure:'Adventure',arcade:'Arcade',rush:'Rush',zen:'Zen',daily:'Daily challenge',free:'Free Lab'};
+const powers={
+ freeze:['Time freeze','Slow the belt for 5 seconds.'],
+ rainbow:['Rainbow drop','Complete the next recipe instantly.'],
+ magnet:['Magnet','Pull drops to nearby flasks for 8 seconds.'],
+ clean:['Cleaner','Clear every unfinished flask.'],
+ cheese:['Cheese','Distract every mouse for 10 seconds.'],
+ turbo:['Turbo','Speed up the belt for 6 seconds.']
+};
+const mod=(n,d)=>(n%d+d)%d;
+function dailyLevel(date){
+ const day=Number(date.replace(/-/g,''));
+ return 6+((day*2654435761%2147483647)%44);
 }
-if(typeof module!=='undefined')module.exports={Run,levels,recipe,mix,lanes};
+function fits(drops,color,capacity){
+ const needed=recipe(color,capacity);
+ for(const d of drops){
+   const i=needed.indexOf(d);
+   if(i<0)return false;
+   needed.splice(i,1);
+ }
+ return true;
+}
+class Run{
+ constructor(level=1,mode='adventure',slow=false,day=new Date().toISOString().slice(0,10)){
+   this.mode=mode;this.day=day;this.slow=slow;this.time=0;this.offset=.135;
+   this.level=mode==='daily'?dailyLevel(day):level;
+   this.world=Math.floor((this.level-1)/10);
+   this.training=['zen','free'].includes(mode);
+   this.infinite=['arcade','rush','zen'].includes(mode);
+   this.boss=mode==='adventure'&&this.level%10===0;
+   this.wave=1;this.completed=0;this.lives=3;this.score=0;this.combo=0;this.peak=0;this.perfect=0;
+   this.fever=0;this.feverCount=0;this.charge=1;this.chargeProgress=0;
+   this.errors=0;this.misses=0;this.reason='';this.reversed=false;
+   this.flipAt=7;this.effects={};this.events=[];this.shots=[];this.next=[0,0,0];
+   this.vessels=Array.from({length:6},(_,id)=>({id,p:id*.2,drops:[],color:-1,busy:0,pending:[],changed:-5}));
+   this.order();
+ }
+ order(){
+   const l=this.level, mode=this.mode;
+   let cap=levels[l-1][0],list=levels[l-1][4].slice();
+   if(this.infinite){
+     const n=this.wave-1;
+     cap=mode==='rush'?(n<3?2:3):mode==='zen'?2+n%2:Math.min(3,1+Math.floor((n+1)/2));
+     const pool=cap===1?[1,2,3]:cap===2?[6,4,5]:[7,10,12,8,9,11];
+     list=Array.from({length:3},(_,i)=>pool[(n*2+i)%pool.length]);
+     this.world=Math.floor(n/3)%5;
+   }else if(mode==='free'){cap=this.freeCapacity||2;list=[]}
+   else if(mode==='daily'){
+     cap=3;list=Array.from({length:3},(_,i)=>7+(l+i*5)%6);
+   }else{
+     if(l===1)list=[1,1,1];
+     if(l===2)list=[2,2,3];
+     if(l===3)list=[1,2,3,1,2,3];
+     if(l>=6&&l<=8)list=[list[0],list[0],list[0]];
+     if(this.boss&&this.wave===2)list=[[4,5,6],[1,2,3],[7,8,9],[10,11,12],[0,0,0]][this.world];
+     if(l===50&&this.wave===1)list=[7,9,11];
+   }
+   this.capacity=cap;this.targets=list;this.done=list.map(()=>false);
+   this.vessels.forEach(v=>this.reset(v));this.shots=[];
+   this.mice=[];
+   if(!this.training){
+     const stage=this.infinite?this.wave*4:l;
+     if(stage>=5)this.mice.push({p:.3,type:stage>=30?4:stage>=9?1:0});
+     if(stage>=15)this.mice.push({p:.9,type:2});
+     if(stage>=20)this.mice.push({p:.7,type:3});
+     if(this.boss)this.mice.push({p:1.1,type:l===50?5:0});
+   }
+   this.flipAt=this.time+7;
+   this.signal('order');
+ }
+ reset(v){
+   v.drops=[];v.color=-1;v.busy=0;v.changed=-5;v.pending=[];
+   v.ice=this.world===2&&v.id%3===0&&!this.training;
+   v.leaf=this.world===1&&v.id%3===1;
+ }
+ signal(type,data={}){this.events.push({type,...data})}
+ get rushLeft(){return Math.max(0,60-this.time)}
+ get hot(){return this.fever>this.time}
+ active(key){return this.effects[key]>this.time}
+ get speed(){
+   const pace=this.mode==='zen'?.113:this.mode==='free'?.145:this.infinite?Math.min(.3,.177+this.wave*.011):.176+this.level*.00185;
+   const boost=this.turbo||this.active('turbo')?2.15:1;
+   return (this.reversed?-1:1)*Math.min(.49,pace*boost*(this.hot?1.31:1+Math.min(8,this.combo)*.013))*(this.slow?.68:1)*(this.active('freeze')?.43:1);
+ }
+ get delay(){return this.world===4?.31+.115*Math.sin(this.time*1.1):.24}
+ x(v,dt=0){
+   const t=this.time+dt;
+   const wobble=v.type===1?.044*Math.sin(t*7+Math.sin(3*t)):0;
+   return mod(this.offset+v.p+this.speed*dt+wobble+.10,1.2)-.10;
+ }
+ aim(i){
+   const time=this.delay;
+   const dist=v=>Math.abs(this.x(v,time)-lanes[i]);
+   const nearest=this.vessels.filter(v=>v.busy<=this.time&&v.drops.length+v.pending.length<this.capacity)
+       .sort((a,b)=>dist(a)-dist(b))[0];
+   const mouse=!this.active('cheese')&&this.mice.find(m=>dist(m)<.035);
+   const magnet=this.active('magnet');
+   if(mouse&&!magnet&&(!nearest||dist(nearest)>.054))return {mouse};
+   if(!nearest||dist(nearest)>(magnet?.142:this.hot?.095:.066))return {};
+   const drops=[...nearest.drops,...nearest.pending,i+1];
+   const useful=this.mode==='free'||nearest.ice||this.targets.some((c,j)=>!this.done[j]&&fits(drops,c,this.capacity));
+   return {v:nearest,perfect:dist(nearest)<.046,useful};
+ }
+ fire(i){
+   if(this.reason||this.time<this.next[i]||!lanes[i])return false;
+   const shot={...this.aim(i),lane:i,start:this.time,at:this.time+this.delay};
+   if(shot.v)shot.v.pending.push(i+1);
+   this.next[i]=this.time+(this.hot?.055:.115);
+   this.shots.push(shot);this.shots.sort((a,b)=>a.at-b.at);return true;
+ }
+ lose(msg,x){
+   this.combo=0;this.perfect=0;this.errors++;
+   if(!this.training&&this.mode!=='rush')this.lives--;
+   this.signal('error',{msg,x});
+   if(this.lives===0)this.reason='lost';
+ }
+ flip(){
+   this.reversed=!this.reversed;this.flipAt=this.time+7;
+   this.signal('reverse');
+ }
+ hitMouse(m){
+   const x=this.x(m);m.hit=this.time+.55;
+   if(m.type===3){
+     const v=this.vessels.find(v=>v.drops.length&&!v.pending.length&&!v.busy&&!this.targets.some((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity)));
+     if(v)this.reset(v);
+     this.lives=Math.min(3,this.lives+1);this.signal('notice',{msg:'Scientist rescue!',x});return;
+   }
+   if(m.type===4){this.flip();this.combo=this.perfect=0;return}
+   if(m.type===2){
+     const v=this.vessels.find(v=>v.drops.length&&!v.busy&&!v.pending.length);
+     if(v){v.drops.pop();v.color=mix(v.drops);this.combo=this.perfect=0;this.signal('error',{msg:'Stolen drop!',x});return}
+   }
+   this.lose(mouseNames[m.type]+'!',x);
+ }
+ reward(shot,v){
+   this.combo++;this.peak=Math.max(this.peak,this.combo);
+   const pts=(shot.perfect?100:60)*(this.hot?2:1)+Math.min(this.combo-1,8)*(this.hot?20:10);
+   this.score+=pts;
+   if(++this.chargeProgress>=4){this.chargeProgress=0;this.charge=Math.min(3,this.charge+1)}
+   if(!this.hot){
+     this.perfect=shot.perfect?this.perfect+1:0;
+     if(this.perfect===5){
+       this.fever=this.time+8;this.perfect=0;this.feverCount++;this.lives=Math.min(3,this.lives+1);this.signal('fever');
+     }
+   }
+   this.signal('hit',{x:this.x(v),pts,perfect:shot.perfect,lane:shot.lane,combo:this.combo});
+ }
+ finish(c,x){
+   if(this.mode!=='free'){
+     const idx=this.targets.findIndex((color,j)=>!this.done[j]&&color===c);
+     if(idx<0){this.lose('Wrong mix',x);return}
+     this.done[idx]=true;
+   }
+   this.completed++;this.score+=this.hot?400:200;
+   this.signal('complete',{x,c});
+   if(this.mode!=='free'&&this.done.every(Boolean)){
+     if(this.infinite||(this.boss&&this.wave===1)){
+       this.wave++;this.order();this.signal('wave');
+     }else this.reason='win';
+   }
+ }
+ land(shot){
+   const {v,mouse,lane}=shot;
+   if(mouse&&!this.active('cheese'))return this.hitMouse(mouse);
+   if(!v){this.combo=this.perfect=0;this.misses++;this.signal('miss',{x:lanes[lane]});return}
+   v.pending.shift();
+   if(v.ice){v.ice=false;this.signal('notice',{x:this.x(v),msg:'Thawed!'});return}
+   v.changed=this.time;v.old=v.color;v.drops.push(lane+1);
+   const matches=this.targets.filter((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity));
+   if(v.leaf&&!v.pending.length&&v.drops.length<this.capacity&&matches.length&&matches.every(c=>fits([...v.drops,lane+1],c,this.capacity))){
+     v.drops.push(lane+1);v.leaf=false;
+   }
+   v.color=mix(v.drops);
+   const valid=this.mode==='free'||this.targets.some((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity));
+   if(valid)this.reward(shot,v);
+   else if(v.drops.length<this.capacity){
+     this.combo=this.perfect=0;this.signal('notice',{x:this.x(v),msg:'Off recipe'});
+   }
+   if(v.drops.length===this.capacity){
+     v.busy=this.time+.35;
+     this.finish(v.color,this.x(v));
+   }
+ }
+ use(key){
+   if(!this.charge||!powers[key]||this.reason)return false;
+   if(key==='rainbow'&&this.mode==='free')return false;
+   this.charge--;
+   if(key==='rainbow')this.finish(this.targets[this.done.indexOf(false)],.5);
+   else if(key==='clean'){this.shots=[];this.vessels.forEach(v=>this.reset(v))}
+   else this.effects[key]=this.time+({freeze:5,magnet:8,turbo:6,cheese:10})[key];
+   this.signal('power',{key});return true;
+ }
+ step(dt){
+   if(this.reason)return;
+   const elapsed=this.mode==='rush'?Math.min(this.rushLeft,dt):dt;
+   this.offset=mod(this.offset+elapsed*this.speed,1.2);this.time+=elapsed;
+   if((this.world===3||(this.level===50&&this.boss))&&this.time>=this.flipAt)this.flip();
+   for(const v of this.vessels){
+     if(v.busy&&v.busy<=this.time)this.reset(v);
+     // Rinse spoiled partial mixes offscreen so the belt never fills with dead ends.
+     if(this.mode!=='free'&&!v.pending.length&&v.drops.length&&!v.busy&&
+        (this.x(v)<-.07||this.x(v)>1.07)&&!this.targets.some((c,j)=>!this.done[j]&&fits(v.drops,c,this.capacity)))this.reset(v);
+   }
+   while(!this.reason&&this.shots.length&&this.shots[0].at<=this.time)this.land(this.shots.shift());
+   if(this.mode==='rush'&&this.time>=60)this.reason='time';
+ }
+}
+if(typeof module!=='undefined')module.exports={Run,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel};

@@ -1,4 +1,4 @@
-package com.renasboy.xlab;
+package com.renasboy.xlab.chaos;
 
 import android.app.Activity;
 import android.os.Bundle;

@@ -110,3 +110,134 @@ nav,#stats{top:10px}#levelNo{font-size:20px}#score{font-size:16px}
  #panel{padding:24px 12px}.options{font-size:15px}
  #heading{font-size:26px}
 }
+/* Chemical Chaos */
+#collection{position:absolute;z-index:1;top:max(3.5vh,var(--safe));left:max(2.45vw,env(safe-area-inset-left));color:#ffe658}
+#collection:after{content:'';position:absolute;bottom:-2px;right:-2px;width:25%;height:25%;background:#ff325a;border:2px solid white;border-radius:100%;display:none}
+#collection.new:after{display:block}
+.logo{margin-bottom:0}
+.ribbon{position:relative;transform:rotate(-3deg);font-size:calc(1.95 * var(--u));text-transform:uppercase;letter-spacing:.04em;text-shadow:0 .09em #8e0656;background:linear-gradient(#ff668e,#e40873);border:.09em solid #ffb6de;box-shadow:0 0 0 .15em #300e56,0 .22em #260440;padding:.12em .85em .18em;border-radius:.42em;margin:-.35em 0 1.07em}
+#home .menu{top:48.6%}
+#home .options{width:80%}
+#home .options button{flex:1}
+#game{background:#210e42;--dock:clamp(61px,9vh,86px)}
+#scenery,#game:after{position:absolute;inset:0;pointer-events:none}
+#scenery[data-world="0"],.scene{background-image:url(lab.webp);background-size:cover;background-position:center}
+#scenery{opacity:.79;background-repeat:no-repeat}
+[data-world="1"],[data-world="2"],[data-world="3"],[data-world="4"]{background-image:url(worlds.webp);background-size:201% 201%;background-position:0 0}
+[data-world="2"]{background-position:100% 0}
+[data-world="3"]{background-position:0 100%}
+[data-world="4"]{background-position:100% 100%}
+#game:after{content:'';box-shadow:inset 0 8vh 7vh -4vh #18032db0}
+#game.hot:after{box-shadow:inset 0 0 7vh #ff1bd899,inset 0 0 1.5vh #52fffe}
+#game.hot #scenery{filter:saturate(1.8) hue-rotate(27deg)}
+#game #stats,#game #hint,#targets,#dock,#banner{z-index:1}
+nav{z-index:2}
+#life{display:block;color:#ff557f;font-family:system-ui;font-weight:bold;letter-spacing:2px;font-size:clamp(16px,2.4vmin,27px);line-height:1.05;-webkit-text-stroke:.6px #fff}
+#hint{top:16.5%;font-family:Lilita,system-ui;font-weight:400;font-size:clamp(16px,2.7vmin,28px);width:73%;text-shadow:0 2px 3px #100325}
+#targets{gap:.65em}
+.target{padding:.32em .74em}
+.target .count{color:#ffeb86}
+#dock{position:absolute;bottom:0;display:flex;align-items:center;justify-content:center;left:0;right:0;height:calc(var(--dock) + env(safe-area-inset-bottom));padding:0 10px calc(5px + env(safe-area-inset-bottom));background:linear-gradient(#482575,#231042);border-top:2px solid #986ed3;gap:min(5vw,80px)}
+#dock button{height:clamp(42px,6.45vh,58px);min-width:min(23vw,160px);font-size:clamp(15px,2.65vmin,24px);padding:.5em .9em;touch-action:none}
+#dock button i{color:#ffea67}
+#turbo{background:linear-gradient(#29d8f8,#1480d9 55%,#3662c9);border-color:#86f8ff}
+#turbo.pressed{transform:translateY(3px);filter:brightness(1.35)}
+#meter{width:min(27vw,350px);text-align:center;line-height:1}
+#feverText{font-size:clamp(14px,2.7vmin,24px);color:#fff4bf;letter-spacing:.02em;white-space:nowrap}
+#track{margin-top:5px;border:2px solid #967bca;border-radius:2em;background:#1a0839;overflow:hidden;height:clamp(10px,1.8vh,19px)}
+#charge{height:100%;background:linear-gradient(90deg,#ff4478,#ff9025,#ffe751);transition:width .14s}
+.hot #charge{background:linear-gradient(90deg,#fc23cf,#ffd325,#74ff77,#39ffff)}
+#banner{position:absolute;top:51%;left:50%;transform:translate(-50%,-50%) rotate(-3deg);color:#fff099;font-size:clamp(26px,5vmin,64px);text-shadow:0 3px #6e116b,0 5px 6px #200337;-webkit-text-stroke:1px #491156;text-align:center;pointer-events:none;width:96%}
+#banner.show{animation:appear 1.15s ease both}
+@keyframes appear{0%{opacity:0;transform:translate(-50%,0) scale(.8)}15%,75%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1.05)}}
+#panel{width:min(93vw,570px);scrollbar-width:thin}
+#panel .scene{border-radius:20px;box-shadow:0 0 0 2px #ad84ff;overflow:hidden;margin:12px auto}
+.scene h2{margin:0;padding:24px 4px 14px;background:linear-gradient(transparent,#1a0733bb);text-shadow:0 2px 4px #0f0527}
+.scene small{display:block;padding:0 10px 12px;color:#ffecbe;background:#1a0733bb}
+#panel .grid button{min-width:0}
+#panel .grid button:last-child{border-color:#ffdc64}
+#panel .grid{margin:22px 0}
+#panel .grid .gold small{color:#762863;text-shadow:none}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 12px;padding:4px 1px 9px}
+.tiles button{border-radius:20px;white-space:normal;flex-direction:column;text-align:center;gap:7px;min-height:90px;line-height:1.08;padding:.57em .4em}
+.tiles button small,.book small{font:600 clamp(13px,1.9vmin,16px)/1.22 system-ui;color:#f5eaff}
+.tiles .mark{color:#ffe976;font-size:1.3em;line-height:1}
+#panel .pager{gap:12px;flex-wrap:wrap}
+#panel .pager .chosen{background:#176e84;border-color:#70fdff}
+.book{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:20px 0 10px}
+.book>div{border-radius:15px;background:#1f093f90;padding:12px 4px;display:grid;gap:6px;justify-items:center;align-content:center}
+.book .color{display:flex;align-items:center;gap:5px}
+#panel button{min-height:41px}
+#panel .close{min-height:38px;min-width:38px}
+#panel .gold{margin-top:18px}
+#panel .small-note{font-size:15px;color:#dcc3ff}
+#panel .actions{gap:11px}
+@media (max-aspect-ratio:11/10){
+ #home .menu{top:auto;bottom:max(5.5vh,env(safe-area-inset-bottom))}
+ #collection{left:5vw;top:max(2.5vh,var(--safe))}
+ #home .options{width:106%}
+ .ribbon{margin-bottom:.88em;font-size:calc(2.25 * var(--u))}
+ #hint{top:23.6%;width:95%;font-size:clamp(15px,3.8vw,22px)}
+ #targets{font-size:clamp(13px,3.8vw,23px);gap:5px;top:max(12.4%,calc(var(--safe) + 70px))}
+ .target{padding:.34em .5em}
+ #game #stats{top:var(--safe)}
+ #dock{gap:3.6vw}
+ #dock button{padding:.5em .65em;min-width:24vw}
+ #meter{width:32vw}
+ #scenery[data-world]:not([data-world="0"]){background-size:290% 201%}
+}
+@media(max-height:570px) and (min-aspect-ratio:11/10){
+ #game{--dock:55px}
+ #targets{top:6px;gap:4px;font-size:14px}
+ #hint{top:19%;font-size:14px;width:65%;line-height:1}
+ #dock button{height:38px;font-size:16px}
+ #home .options{width:104%;margin-top:19px}
+ #home .options button{padding:.42em .55em}
+ #home .menu{width:min(34vw,60vh)}
+ .ribbon{margin-bottom:.87em}
+ #game:not([hidden])~nav #expand{display:none}
+ #stats,nav{top:9px}
+ #stats{left:max(2vw,env(safe-area-inset-left))}
+ #life{font-size:14px}
+ #score{font-size:15px}
+ #levelNo{font-size:18px}
+}
+@media(max-height:650px) and (max-aspect-ratio:11/10){
+ #hint{top:25%;font-size:14px}
+ #targets{top:81px}
+ #levelNo{font-size:20px}
+ #score{font-size:16px}
+ #life{font-size:14px}
+}
+@media(max-width:370px){
+ #dock{gap:3vw;padding-left:4px;padding-right:4px}
+ #dock button{font-size:14px;padding:.45em .54em}
+ #feverText{font-size:13px}
+ .tiles button{font-size:17px}
+ .tiles{gap:12px 10px}
+ #targets{gap:3px}
+ #panel .pager{font-size:16px}
+}
+.journey{display:grid;gap:14px;padding:2px 6px 12px}
+#panel .journey button{border-radius:19px;border:2px solid #bc8af7;text-align:left;width:94%;margin:0;justify-content:space-between;font-size:clamp(19px,3.3vmin,27px);min-height:clamp(60px,10vh,92px);padding:.45em .7em;isolation:isolate;text-shadow:0 2px 4px #15012c}
+.journey button:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#14092dbf,#24094029,#110627be);z-index:-1}
+#panel .journey button:nth-child(even){justify-self:end}
+#panel .journey button small{color:white;background:#23093eb3;border-radius:20px;padding:6px 9px;font-size:.73em}
+#panel .journey button:first-child{margin-top:5px}
+#targets button{padding:.52em 1em}
+#hint{pointer-events:none}
+#home .round{touch-action:manipulation}
+@media(min-aspect-ratio:11/10) and (max-height:420px){
+ #targets{font-size:clamp(12px,3.85vh,15px)}
+ #hint{top:19%;font-size:clamp(12px,3.7vh,15px)}
+ #home .menu{width:min(35vw,57vh)}
+ #play{min-height:39px}
+}
+@media(max-aspect-ratio:11/10){
+ #targets{top:max(12.4%,calc(var(--safe) + 70px))}
+ #hint{top:max(23.6%,calc(var(--safe) + 128px))}
+}
+@media(min-aspect-ratio:11/10) and (max-width:530px){
+ #game:not([hidden])~nav #sound{display:none}
+ #targets{font-size:12px}
+}
