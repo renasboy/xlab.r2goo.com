@@ -4,6 +4,27 @@ X-Lab began as a Phaser color-mixing game. Across the revamp, the core challenge
 
 This history follows the project conversation. The original year is approximate, and the split between v2.0 and v2.1 is reconstructed from the early development notes. Later patches are listed under the release that introduced them.
 
+## v2.6 — Steam Express
+
+### Added
+
+- Drive a steam train through Windmill Vale, Glowcap Grove and Aurora Pass. Complete six deliveries per stop, for 18 per trip.
+- Mix ingredients immediately in any order. The freight car previews upcoming colors, so you can plan the next delivery while finishing the current one.
+- Choose **Express** to manage boiler pressure or **Scenic** to play without a timer. Each mode tracks its own best score.
+- Complete four consecutive deliveries without a mistake to double the next three scores. A wrong color breaks the streak but preserves ingredients already added.
+- Earn 3, 4 and 5 Lab Tycoon gears at successive stations. Reaching a station banks its reward, even if the train later runs out of steam.
+- Unlock Lagoon, Amethyst and Sunrise paint by finishing a trip, winning Express and winning Express without a mistake.
+- Added moving wheels, connecting rods, steam effects, a train whistle and music that responds to the locomotive's speed.
+
+### Mobile controls and downloads
+
+- Updated the red, yellow and blue conveyor dispensers after players reported missed taps in Android Chrome. Added direct touch handling, a click fallback, larger tap areas and support for multiple fingers.
+- Matched tap positions to the displayed game board after resizing or rotating the phone. Filtered duplicate events so a single tap does not release two drops.
+- Backported the input changes to the standalone HTML editions of v2.1 through v2.5. Previously downloaded copies need to be downloaded again to receive the patch.
+- Made v2.0 through v2.6 available as individual offline HTML files and as a combined ZIP.
+
+**Verification.** Simulated input checks covered all three dispensers at eight screen sizes. Physical Android Chrome testing was still outstanding at release.
+
 ## v2.5 — Laboratory Tycoon
 
 - Added a workshop where players can build and rearrange three machines, decorate two shelves and change the lighting.

@@ -2,11 +2,11 @@ const {createCanvas,Path2D,GlobalFonts,loadImage}=require('@napi-rs/canvas'),fs=
 GlobalFonts.registerFromPath('dist/LilitaOne.ttf','Lilita');
 const board=createCanvas(1,1);
 function el(){return {dataset:{},style:{},children:[],append(a){this.children.push(a)},addEventListener(){},setAttribute(){},focus(){},querySelector(){return el()}}}
-const els={board,prism:createCanvas(1,1)},document={getElementById(id){return els[id]??=el()},createElement:el,querySelectorAll:()=>[],addEventListener(){}};
+const els={board,railCanvas:createCanvas(1,1),prism:createCanvas(1,1)},document={getElementById(id){return els[id]??=el()},createElement:el,querySelectorAll:()=>[],addEventListener(){}};
 const env={Path2D,document,window:{addEventListener(){}},devicePixelRatio:1,innerWidth:1280,innerHeight:720,navigator:{userAgent:''},setInterval(){},setTimeout(){},requestAnimationFrame(){}};
 vm.createContext(env);
 function run(code){return vm.runInContext(code,env)}
-for(const f of ['engine.js','tycoon.js','main.js'])run(fs.readFileSync('dist/'+f,'utf8'));
+for(const f of ['engine.js','tycoon.js','rail.js','main.js'])run(fs.readFileSync('dist/'+f,'utf8'));
 (async()=>{
 const bg=await loadImage('dist/lab.webp');
 for(const [w,h] of [[568,320],[667,375],[1280,720],[390,844],[844,390],[320,568],[768,1024],[1024,768],[360,740],[1920,1080]]){
@@ -121,10 +121,10 @@ const assert=require('node:assert/strict');
 let stored=JSON.stringify({open:4,stars:{1:3,2:2,3:2},intro:true,scores:{1:980}});
 const localStorage={getItem(key){assert.equal(key,'xlab-v2');return stored},setItem(key,v){assert.equal(key,'xlab-v2');stored=v}};
 function reload(){
- const nodes={board:createCanvas(1,1)};
+ const nodes={railCanvas:createCanvas(1,1),board:createCanvas(1,1)};
  const ctx=vm.createContext({...env,localStorage,document:{...document,getElementById(id){return nodes[id]??=el()}}});
  const invoke=src=>vm.runInContext(src,ctx);
- for(const f of ['engine.js','tycoon.js','main.js'])invoke(fs.readFileSync('dist/'+f,'utf8'));
+ for(const f of ['engine.js','tycoon.js','rail.js','main.js'])invoke(fs.readFileSync('dist/'+f,'utf8'));
  return invoke;
 }
 let read=reload();
@@ -170,3 +170,34 @@ home();
 read=reload();
 assert.equal(read("factory.gears===4&&factory.decor.join()==='0,2'&&factory.slots.join()==='1,0,2'&&factory.light===1&&factory.trained[0]&&residents(factory)===3"),true);
 console.log('Tycoon UI, keyboard, three rescues, production and reload passed.');
+read(`
+function act(action){$('panel').onclick({target:{closest(){return {dataset:{action}}}}})}
+function verifyLab(condition,msg){if(!condition)throw Error(msg)}
+$('express').onclick();
+verifyLab(dialog==='depot','Depot');
+const gearsBefore=factory.gears,adventureBefore=save.open;
+act('rail-go');frame(100);frame(140);verifyLab(!railRun.begun,'No early timer');
+document.onkeydown({key:'1',preventDefault(){}});
+act('rail-pause');frame(30000);verifyLab(railRun.time===0&&dialog==='railPause','Paused timer');
+act('rail-resume');frame(31000);frame(31015);
+verifyLab(railRun.time<.02,'Resume delta');
+railFrame(100);
+verifyLab(dialog==='railEnd'&&railRun.end==='empty','Pressure loss');
+act('rail-retry');act('rail-2');
+for(let j=0;j<18;j++){
+ const list=railRun.ingredients;
+ for(const n of list)act('rail-'+n);
+}
+verifyLab(dialog==='railEnd'&&factory.gears===gearsBefore+12&&save.railStars===2,'Express payout');
+act('rail-open');act('rail-coat');verifyLab(save.coat===1,'Paint unlock');
+act('rail-easy');act('rail-1');railFrame(1000);
+for(let j=1;j<18;j++)for(const n of railRun.ingredients)act('rail-'+n);
+verifyLab(save.open===adventureBefore&&save.railStars===2&&factory.gears===gearsBefore+24,'Separate modes');
+act('rail-lab');verifyLab(dialog==='workshop'&&!railRun,'Lab return');closePanel();
+showModes();act('rail-open');act('rail-go');closePanel();closePanel();
+verifyLab(dialog==='rail'&&!railRun.halted,'Escape resume');
+act('rail-pause');act('rail-home');verifyLab(!dialog&&!railRun,'Exit rail');
+`);
+read=reload();
+assert.equal(read('save.coat===1&&save.railStars===2&&save.best.scenic>0&&save.best.express>0'),true);
+console.log('Train UI, keyboard, pause, replay, reward persistence, paint and return paths passed.');

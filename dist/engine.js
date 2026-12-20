@@ -446,4 +446,76 @@ class Run{
    if(this.mode==='rush'&&this.time>=60)this.reason='time';
  }
 }
-if(typeof module!=='undefined')module.exports={Run,pals,prices,upgrades,buy,earned,wallet,dailyJobs,advanceJobs,missionState,rivals,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};
+// Steam Express. The same ingredient table drives the display and the controls.
+// Six deliveries per stop. Each stop samples a fresh shuffled batch.
+const stops=['Windmill Vale','Glowcap Grove','Aurora Pass'];
+function routeDeck(random=Math.random){
+ const shuffle=cards=>{
+   for(let i=cards.length-1;i>0;i--){
+     const j=Math.floor(random()*(i+1));
+     [cards[i],cards[j]]=[cards[j],cards[i]];
+   }
+   return cards;
+ };
+ return [1,2,3,...shuffle([4,5,6]),...shuffle([4,5,6,7,9,10]),...shuffle([8,11,12,7,9,0])];
+}
+class Railway{
+ constructor(scenic=false,random=Math.random){
+   this.scenic=scenic;this.deck=routeDeck(random);
+   this.index=0;this.spent=[];this.pressure=100;this.score=0;this.streak=0;this.peak=0;
+   this.boost=0;this.mistakes=0;this.time=0;this.distance=0;this.begun=false;
+   this.end='';this.halted=false;this.gears=0;this.signal='';this.until=0;
+ }
+ get stop(){return Math.min(2,Math.floor(this.index/6))}
+ get target(){return this.deck[this.index]}
+ get ingredients(){return this.end?[]:recipes[this.target].split('').map(Number)}
+ get speed(){return this.begun?(this.boost?190:64+this.pressure*.67+this.stop*11):0}
+ tick(dt){
+   if(this.halted||this.end||!this.begun||!(dt>0))return;
+   this.distance+=this.speed*dt;this.time+=dt;
+   if(!this.scenic){
+     this.pressure=Math.max(0,this.pressure-[4,6,8][this.stop]*dt);
+     if(!this.pressure)this.end='empty';
+   }
+ }
+ tell(text){this.signal=text;this.until=this.time+1.1}
+ press(n){
+   if(this.halted||this.end||![1,2,3].includes(n))return 'ignore';
+   this.begun=true;
+   const slot=this.ingredients.findIndex((c,i)=>c===n&&!this.spent.includes(i));
+   if(slot<0){
+     this.streak=0;this.boost=0;this.mistakes++;
+     if(!this.scenic)this.pressure=Math.max(0,this.pressure-12);
+     if(!this.pressure)this.end='empty';
+     this.tell(this.scenic?'Try another color':'−12 steam');
+     return 'miss';
+   }
+   this.spent.push(slot);this.signal='';
+   if(this.spent.length<this.ingredients.length)return 'drop';
+   const bonus=this.boost>0;
+   this.score+=(100+Math.min(5,this.streak)*20)*(bonus?2:1);
+   this.streak++;this.peak=Math.max(this.streak,this.peak);
+   if(bonus)this.boost--;
+   if(this.streak%4===0)this.boost=3;
+   this.spent=[];this.index++;
+   const arrived=this.index%6===0;
+   this.pressure=Math.min(100,this.pressure+(arrived?34:14));
+   if(arrived){
+     const reward=this.index/6+2;this.gears+=reward;
+     this.tell('Station reached · +'+reward+' gears');
+     if(this.index===this.deck.length)this.end='win';
+   }
+   return arrived?'station':'cargo';
+ }
+}
+function bankRoute(save,t){
+ // Advance the paid total before saving so pausing or retrying never duplicates a payout.
+ const amount=t.gears-(t.paid||0);
+ t.paid=t.gears;
+ save.factory.gears+=amount;
+ const key=t.scenic?'scenic':'express';
+ save.best[key]=Math.max(save.best[key]||0,t.score);
+ if(t.end==='win')save.railStars=Math.max(save.railStars||0, t.scenic?1:t.mistakes?2:3);
+ return amount;
+}
+if(typeof module!=='undefined')module.exports={Railway,bankRoute,stops,Run,pals,prices,upgrades,buy,earned,wallet,dailyJobs,advanceJobs,missionState,rivals,levels,recipe,mix,lanes,labs,modes,powers,fits,dailyLevel,experiments,progress,chainWindow};

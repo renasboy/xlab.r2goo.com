@@ -29,7 +29,7 @@ for(let j=0;j<24;j++){
  p.style.cssText='left:'+([3,37,8,2,35,49,94,5,45,87][j]??(j*31%97))+'%;top:'+(j*37%94+3)+'%;width:'+size+'vmin;height:'+size+'vmin;animation-delay:-'+j*.57+'s';
  $('magic').append(p);
 }
-let save={factory:newLab(),pal:0,ranks:[0,0,0],rushBest:0,missionCheese:0,discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
+let save={coat:0,railStars:0,factory:newLab(),pal:0,ranks:[0,0,0],rushBest:0,missionCheese:0,discoveries:{},bestChain:0,haptics:true,auto:true,found:{},best:{},kit:0,stamp:0,mixes:0,peak:0,fevers:0,played:{},scores:{},stars:{},open:1,music:true,fx:true,mute:false,slow:false};
 try{Object.assign(save,JSON.parse(localStorage.getItem('xlab-v2')||'{}'))}catch{}
 const persist=()=>{try{localStorage.setItem('xlab-v2',JSON.stringify(save))}catch{}};
 let audio,beat=0,run=null,paused=false,dialog='',page=0,lastFocus;
@@ -92,6 +92,7 @@ function dismiss(){
  if(lastFocus)lastFocus.focus({preventScroll:true});last=0;
 }
 function closePanel(){
+ if(dialog==='depot'||dialog.startsWith('rail'))return clearRail();
  if(dialog==='rescue'||dialog==='rescueResult'){rescue=null;return labView()}
  if(dialog==='story')return exitStory();
  if(dialog==='result')return home();
@@ -117,7 +118,7 @@ function showModes(){
    const best=id==='adventure'?total():save.best[id==='daily'?dayKey():id];
    return tile('mode-'+id,modes[id],desc+(best?'<br>Best · '+best:''),name);
  }).join('');
- modal('modes','Game modes',btn('lab-open',partArt(0)+'<span>Lab Tycoon<small>'+residents(factory)+' / 3 rescued</small></span><i>'+icon('play')+'</i>','arena labEntry')+rushCard()+'<div class="tiles">'+s+'</div>');
+ modal('modes','Game modes',railButton()+btn('lab-open',partArt(0)+'<span>Lab Tycoon<small>'+residents(factory)+' / 3 rescued</small></span><i>'+icon('play')+'</i>','arena labEntry')+rushCard()+'<div class="tiles">'+s+'</div>');
 }
 if(save.prism)save.discoveries[3]=true;
 const position=id=>(id%3*50)+'% '+(Math.floor(id/3)*50)+'%';
@@ -266,7 +267,7 @@ function squad(tab='pals',id=save.pal){
    const action=need>0?btn('hq-tasks','Earn '+need+' more','earn'):save.pal===id?'<strong class="equipped">✓ Equipped</strong>':btn('equip-'+id,'Equip '+p.name,'equip');
    content='<div class="friends">'+friends+'</div><div class="ability"><div><h2>'+p.ability+'</h2><span>'+p.info+'</span></div>'+action+'</div>'+rushCard();
  }else if(tab==='tasks'){
-   content=jobList()+'<p>Rewards are automatic. Play any mode except practice. New missions at midnight UTC.</p>'+btn('play','Play Adventure','gold');
+   content=jobList()+'<p>Rewards are automatic. Play conveyor levels outside practice. New missions at midnight UTC.</p>'+btn('play','Play Adventure','gold');
  }else{
    content='<div class="jobs gear">'+upgrades.map(([name,detail,unit,step],i)=>{
      const rank=save.ranks[i],price=prices[rank],value=Math.round(step*(rank+(price?1:0))*10)/10;
@@ -432,6 +433,8 @@ function rescuePress(i){
  modal('rescueResult',title,'<div class="arrival">'+partArt(pay?6+t.id:t.id)+'</div><p>'+text+'</p>'+btn(pay?'lab-next':'lab-start',pay?'Back to lab':'Retry','gold')+btn(pay?'lab-start':'lab-back',pay?'Play again':'Back to lab','backBook'));
 }
 $('tycoon').onclick=openLab;
+$('express').innerHTML=railMark+'<span>Steam<br>Express</span>';
+$('express').onclick=depot;
 
 function worldMap(i=Math.floor((save.open-1)/10)){
  page=i;
@@ -623,6 +626,7 @@ function result(){
 }
 $('panel').onclick=e=>{
  const a=e.target.closest('button')?.dataset.action;if(!a)return;
+ if(a.startsWith('rail-'))return railAction(a.slice(5));
  if(a.startsWith('lab-'))return labAction(a);
  if(a==='tasks')return modal('tasks','Daily missions',jobList()+'<p>Progress resets at midnight UTC.</p>'+btn('pause','Back to pause','gold'));
  if(a==='arena')return arena();
@@ -681,7 +685,8 @@ let finishAt=0,arcs=[],ripples=[];
 let W,H,S,mouth,nozzle,ground,dispY,jar,particles=[],flashes=[],last=0,dock,noticeUntil=0,layoutKey='';
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function resize(){
- W=innerWidth;H=innerHeight;const d=Math.min(2,devicePixelRatio||1);
+ const bounds=canvas.getBoundingClientRect?.();
+ W=bounds?.width||innerWidth;H=bounds?.height||innerHeight;const d=Math.min(2,devicePixelRatio||1);
  canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);
  const tall=W/H<=1.1;
  dock=$('dock').offsetHeight||Math.max(55,H*.09);
@@ -692,14 +697,72 @@ function resize(){
  jar=Math.min(W*.142,H*(H<460?.18:.192));
  mouth=ground-jar*1.03;
  nozzle=dispY+S*1.12;
- [...$('dispensers').children].forEach((b,i)=>Object.assign(b.style,{left:lanes[i]*100+'%',width:Math.max(S,54)+'px',height:(S*1.18)+'px',top:dispY+'px'}));
+ layoutDrops();
+}
+// The visible dispensers are drawn on the canvas. Give each a full-width
+// touch lane in the same coordinate system, independent of the canvas DPR.
+function layoutDrops(){
+ const pad=Math.max(9,S*.15);
+ const top=Math.max(0,dispY-pad),height=S*1.18+pad*2;
+ const layer=$('dispensers');
+ Object.assign(layer.style,{top:(100*top/H)+'%',height:(100*height/H)+'%',bottom:'auto'});
+ [...layer.children].forEach((b,i)=>Object.assign(b.style,{
+   left:(lanes[i]-.155)*100+'%',width:'31%',height:'100%',top:'0'
+ }));
+}
+const dropPress=[null,null,null];
+function dropLane(target,point){
+ const b=target?.closest?.('#dispensers button');
+ if(b)return Number(b.dataset.lane);
+ if(target?.closest?.('button,#targets,#dock,nav'))return -1;
+ const rect=canvas.getBoundingClientRect();
+ if(!rect.width||!rect.height)return -1;
+ const x=(point.clientX-rect.left)/rect.width,y=(point.clientY-rect.top)*H/rect.height;
+ const pad=Math.max(9,S*.15);
+ if(y<dispY-pad||y>dispY+S*1.18+pad)return -1;
+ return lanes.findIndex(p=>Math.abs(p-x)<=.155);
+}
+function activateDrop(i,kind){
+ if(i<0||i>2||!run||paused||run.reason)return;
+ const now=Date.now(),prev=dropPress[i];
+ // Chrome can send pointerdown, touchstart and a compatibility click for
+ // one finger. Never suppress successive real touches or another lane.
+ if(prev&&prev.run===run&&prev.kind!==kind&&kind!=='keyboard'){
+   if(kind==='click'&&now-prev.when<850)return;
+   if((kind==='touch'&&prev.kind==='pointer'||kind==='pointer'&&prev.kind==='touch')&&now-prev.when<50)return;
+ }
+ dropPress[i]={when:now,kind,run};
+ fire(i);
+ unlock();
+}
+function handleDrop(e){
+ if(!run||paused||run.reason)return;
+ if(e.type==='touchstart'){
+   let used=false;
+   for(const p of e.changedTouches){
+     const i=dropLane(p.target||e.target,p);
+     if(i<0)continue;
+     used=true;activateDrop(i,'touch');
+   }
+   if(used&&e.cancelable)e.preventDefault();
+   return;
+ }
+ if(e.type==='pointerdown'&&e.pointerType==='mouse'&&e.button!==0)return;
+ const i=dropLane(e.target,e);
+ if(i<0)return;
+ if(e.type==='click'){
+   activateDrop(i,e.detail===0&&!e.pointerType?'keyboard':'click');
+ }else activateDrop(i,'pointer');
 }
 for(let i=0;i<3;i++){
- const b=document.createElement('button');b.setAttribute('aria-label','Drop '+names[i+1]);
- b.onpointerdown=e=>{if(e.button===0){unlock();fire(i)}};
- b.onclick=e=>{if(!e.detail)fire(i)};
+ const b=document.createElement('button');b.type='button';b.dataset.lane=String(i);
+ b.setAttribute('aria-label','Drop '+names[i+1]);
  $('dispensers').append(b);
 }
+$('game').addEventListener('touchstart',handleDrop,{capture:true,passive:false});
+$('game').addEventListener('pointerdown',handleDrop,true);
+$('game').addEventListener('click',handleDrop,true);
+window.visualViewport?.addEventListener('resize',resize);
 window.addEventListener('resize',resize);resize();
 function rushText(){
  return run.gauntlet?'Rush '+(run.world+1)+'/5':run.practice?'Practice':run.mode==='rush'?Math.ceil(run.rushLeft)+' s':run.mode==='adventure'?(run.boss?'Boss ':'Level ')+run.level:run.mode==='daily'?'Daily':modes[run.mode];
@@ -778,6 +841,11 @@ document.onkeydown=e=>{
  if(key==='escape'||key==='p'){
   if(dialog)closePanel();else if(run)pause();return;
  }
+ if(dialog==='rail'){
+   const lane=({'1':1,'2':2,'3':3,arrowleft:1,arrowdown:2,arrowup:2,arrowright:3})[key];
+   if(lane){e.preventDefault();unlock();railDrop(lane)}
+   return;
+ }
  if(dialog==='rescue'&&rescue){
    const lane=({'1':1,'2':2,'3':3,arrowleft:1,arrowdown:2,arrowup:2,arrowright:3})[key];
    if(lane||rescue.id===0&&e.code==='Space'){e.preventDefault();unlock();rescuePress(lane||1)}
@@ -790,8 +858,8 @@ document.onkeydown=e=>{
  const i={'1':0,'2':1,'3':2,arrowleft:0,arrowdown:1,arrowup:1,arrowright:2}[key];
  if(i!==undefined){e.preventDefault();unlock();fire(i)}
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&run&&!dialog)pause()});
-window.addEventListener('blur',()=>{if(run&&!dialog)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dialog==='rail')railPause();else if(document.hidden&&run&&!dialog)pause()});
+window.addEventListener('blur',()=>{if(dialog==='rail')railPause();else if(run&&!dialog)pause()});
 function paint(fill,stroke,lw=2){
  if(fill){ctx.fillStyle=fill;ctx.fill()}
  if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}
@@ -1115,6 +1183,7 @@ function frame(t){
  if(story)storyFrame(t);
  const elapsed=last?Math.max(0,(t-last)/1000):0;last=t;
  if(rescue&&dialog==='rescue')trialFrame(elapsed);
+ if(railRun||railDemo)railFrame(elapsed);
  if(run&&!paused){
    let dt=run.mode==='rush'?Math.min(run.rushLeft,elapsed):Math.min(.12,elapsed);
    while(dt>0&&!run.reason){const step=Math.min(.025,dt);run.step(step);dt-=step}

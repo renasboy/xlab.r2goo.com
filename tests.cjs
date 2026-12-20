@@ -222,3 +222,44 @@ for(const id of [0,1,2]){
  assert(t.done);assert.equal(settle(lab,t),0);
 }
 console.log('Tycoon progression from zero, all machines, retries, training, placement and gear payments passed.');
+const {Railway,bankRoute,stops}=require('./dist/engine');
+assert.equal(stops.length,3);
+for(const scenic of [true,false]){
+ for(const rng of [()=>0,()=>.4,()=>.99999]){
+   const ride=new Railway(scenic,rng),profile={best:{},factory:{gears:3}};
+   ride.tick(100);assert.equal(ride.pressure,100);
+   assert.equal(ride.press(9),'ignore');assert.equal(ride.begun,false);
+   for(let j=0;j<18;j++){
+     assert.equal(ride.stop,Math.floor(j/6));
+     const cargo=ride.ingredients.slice().reverse();
+     assert.equal(mix(cargo),ride.target);
+     let outcome;
+     for(const c of cargo){
+       ride.tick(.36);outcome=ride.press(c);
+     }
+     if(j===3)assert.equal(ride.boost,3);
+     if(j===4)assert.equal(ride.boost,2);
+     if(j%6===5){
+       assert.equal(outcome,'station');
+       assert.equal(bankRoute(profile,ride),3+Math.floor(j/6));
+       assert.equal(bankRoute(profile,ride),0);
+     }else assert.equal(outcome,'cargo');
+   }
+   assert.equal(ride.end,'win');assert.equal(ride.press(1),'ignore');
+   assert.equal(ride.gears,12);assert.equal(ride.peak,18);assert.equal(profile.factory.gears,15);
+   assert.equal(profile.railStars,scenic?1:3);
+   assert.equal(profile.best[scenic?'scenic':'express'],ride.score);
+ }
+}
+const testRail=new Railway();
+testRail.press(1);testRail.tick(1);assert.equal(testRail.pressure,96);
+testRail.halted=true;testRail.tick(30);assert.equal(testRail.press(2),'ignore');assert.equal(testRail.pressure,96);
+testRail.halted=false;assert.equal(testRail.press(1),'miss');assert.equal(testRail.pressure,84);
+testRail.tick(22);assert.equal(testRail.end,'empty');
+const easy=new Railway(true);easy.press(1);easy.tick(500);assert.equal(easy.pressure,100);
+for(let n=0;n<40;n++)easy.press(1);
+assert.equal(easy.end,'');assert.equal(easy.mistakes,40);
+const repeat=new Railway();repeat.index=10;repeat.deck[10]=7;
+repeat.press(2);repeat.press(2);assert.equal(repeat.press(2),'miss');
+assert.equal(repeat.press(3),'cargo');assert.equal(repeat.index,11);
+console.log('Steam Express and Scenic wins, repeated ingredients, wrong drops, stars, gears, pressure and pause passed.');

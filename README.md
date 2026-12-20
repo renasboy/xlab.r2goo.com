@@ -1,12 +1,24 @@
-# X-Lab Colors · Laboratory Tycoon
+# X-Lab Colors · Steam Express
 
-Version 2.5 adds a customizable workshop and three mouse rescue games. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
+Version 2.6 adds Steam Express, a three-stop train route with two ways to play, and updates mobile controls. It is based on the 50 puzzles and red, yellow, blue color wheel in [renasboy/xLab](https://github.com/renasboy/xLab). The shared game files are in dist/. The APK and standalone HTML are alternate packages of that game. The original domain and public repository have not been changed.
 
 ## Which web file should I use?
 
-Open XLab-Tycoon-2.5.html for the complete offline game. This single HTML includes the game, artwork, font, stylesheet and original audio synthesizer. Nothing else needs to be downloaded at runtime. Use a modern browser with JavaScript enabled. To self-host this edition you can serve this file as index.html. The hosted demo uses the modular version in dist/ instead. To work on the source, edit dist/ and run python3 bundle.py to rebuild the single file.
+Open XLab-Steam-Express-2.6.html for the complete offline game. This single HTML includes the game, artwork, font, stylesheet and original audio synthesizer. Nothing else needs to be downloaded at runtime. Use a modern browser with JavaScript enabled. To self-host this edition you can serve this file as index.html. The hosted demo uses the modular version in dist/ instead. To work on the source, edit dist/ and run python3 bundle.py to rebuild the single file.
 
 Progress stays in local browser storage, separately from the HTML. Copying an HTML file does not transfer saved scores. Browsers may restrict storage on local files. The hosted version keeps the earlier xlab-v2 key, so continue there in the same browser to keep existing progress.
+
+## Steam Express
+
+Select the train ticket on the title screen or open Modes and choose Steam Express. Select Scenic for unlimited time or Express to manage boiler pressure. The clock starts on your first ingredient. Keys 1, 2 and 3 or the arrow keys operate the three colors. Tap the ingredients on the current ticket in any order. When a color appears twice, tap twice. The next order appears on the right. Escape or P pauses, and the game pauses in the background.
+
+Each station has six deliveries. Windmill Vale, Glowcap Grove and Aurora Pass consume 4, 6 and 8 steam per second respectively in Express. An incorrect color costs 12 steam but leaves correct ingredients in place. A delivery restores 14 steam or 34 on a station stop. Four consecutive correct deliveries double the next three scores. A mistake cancels this bonus. Deliveries score 100 points plus 20 per prior consecutive delivery, capped at 200 base points. Scenic and Express scores are recorded separately.
+
+Each station immediately pays 3, 4 or 5 Laboratory Tycoon gears, for a total of 12 per successful trip. A completed Scenic or Express trip unlocks Lagoon paint. Complete Express for Amethyst and do so without mistakes for Sunrise. Tap Paint at the depot to cycle your unlocked colors. The trip uses its own score and does not advance Adventure, conveyor missions or Mouse HQ cheese.
+
+## Mobile controls
+
+The three conveyor dispensers support direct touch, pointer input, keyboard and clicks. A larger area around each dispenser is active and simultaneous touches on different lanes are supported. The simulation tests cover event routing and real game state changes with a mock DOM. They do not validate native Chrome event delivery or rendering. Run node input-check.cjs with @napi-rs/canvas installed to exercise the modular game. Pass a standalone HTML file as an argument to run the same checks against its embedded scripts.
 
 ## Laboratory Tycoon
 
@@ -35,7 +47,7 @@ Tap HQ on the home screen. The badge shows your cheese balance. Choose a mouse t
 
 Chip and Poppy refresh once per Adventure level or at the start of a new Boss Rush. In Upgrades, tap a price to buy a permanent rank. The first rank costs four cheese, the second ten. Each rank adds 0.4 seconds to the chain timer, one second to Fever or one second to timed powers depending on the upgrade. All other modes and boss practice keep their original rules.
 
-Missions refresh each day at 00:00 UTC. Progress is automatic in every mode except practice. A useful drop is a valid catch. Power-assisted Rainbow Drop completions do not count for hand-mixing missions. A combo mission tracks the highest catch streak and chain missions count successful links between flasks. All progress is local.
+Missions refresh each day at 00:00 UTC. Progress is automatic in every conveyor mode except practice. A useful drop is a valid catch. Power-assisted Rainbow Drop completions do not count for hand-mixing missions. A combo mission tracks the highest catch streak and chain missions count successful links between flasks. All progress is local.
 
 Open Boss Rush in HQ or Modes. You begin with three hearts. Defeat all five rivals in order, with two rounds per rival. Your hearts, power charges, active buffs and score carry over immediately. No Adventure levels or shards are unlocked here. Retry restarts at Dash. The highest score and farthest rival defeated are saved locally.
 
@@ -71,7 +83,7 @@ Liquid motion responds to drop position, speed changes and reversals. The game u
 
 ## Playing
 
-Press Play to continue Adventure. Labs opens Pip’s Lab. Modes opens the seven conveyor games and Lab Tycoon. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
+Press Play to continue Adventure. Labs opens Pip’s Lab. Modes opens the seven conveyor games, Steam Express and Lab Tycoon. The trophy opens the color book, cosmetic sets and achievements. Local progress stays in this browser or app installation. The hosted game retains the previous web build's storage key. New Android installations and standalone browsers have their own scores.
 
 Tap a red, yellow or blue dispenser. A bright line means the drop fits a recipe. A gold ring marks perfect timing. The dots beneath each target are the ingredients for one flask, in any order. When there is only one possible next color, look for it over the flask. Hold the blue fast-forward button to speed the belt up. Pause for a slow belt, auto advance, sound and music settings.
 
@@ -118,7 +130,7 @@ Run `node tests.cjs` with Node 18 or newer. Tests exercise timed input through a
 
 ## Android build
 
-Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.tycoon is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
+Use Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Open android/ or run `gradle -p android :app:assembleDebug` from this folder. The output is android/app/build/outputs/apk/debug/app-debug.apk. The project reads dist/ as its asset directory. Use an up-to-date Android System WebView. The package com.renasboy.xlab.steam is separate from the previous test build. Minimum SDK 26, target 34. The only Android permission requested is VIBRATE. Haptic feedback depends on WebView and device support. No network permission is requested.
 
 The supplied APK is a test build. No Android SDK was available in the build environment. The included test_apk.py packs equivalent WebView bytecode, resources and a manifest for this single activity. It uses Python 3 and cryptography, and creates a fresh disposable signing key each time. The signing tool splits package sections into one MiB chunks. For changes to native code and for releases use the Android Studio project and your own persistent signing key. An APK signed with a different key cannot update this test installation in place. Removing an installation loses its local scores.
 
